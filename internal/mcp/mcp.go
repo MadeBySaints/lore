@@ -217,51 +217,70 @@ func trimmed(path string, limit int) string {
 	return text
 }
 
+// search reads the memory files, the local journal and the stored notes, so a
+// digest that wiki.md stopped rendering (or a note past its cap) stays findable.
 func search(root, query string) string {
 	var hits []string
 	needle := strings.ToLower(query)
+	add := func(label, text string) bool {
+		for i, line := range strings.Split(text, "\n") {
+			if !strings.Contains(strings.ToLower(line), needle) {
+				continue
+			}
+			hits = append(hits, fmt.Sprintf("%s:%d: %s", label, i+1, strings.TrimSpace(line)))
+			if len(hits) == 40 {
+				return true
+			}
+		}
+		return false
+	}
 	for _, name := range bank.Files {
 		raw, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			continue
 		}
-		for i, line := range strings.Split(string(raw), "\n") {
-			if strings.Contains(strings.ToLower(line), needle) {
-				hits = append(hits, fmt.Sprintf("%s:%d: %s", name, i+1, strings.TrimSpace(line)))
-				if len(hits) == 40 {
-					return strings.Join(hits, "\n")
-				}
-			}
+		if add(name, string(raw)) {
+			return strings.Join(hits, "\n")
 		}
 	}
-	// The rendered files hold the newest sessions only; the rest of the history
-	// stays searchable from the stored digests.
+	journal, journalErr := os.ReadFile(bank.JournalPath(root))
+	if journalErr == nil && add(bank.JournalRel, string(journal)) {
+		return strings.Join(hits, "\n")
+	}
 	if st, err := state.Load(root); err == nil {
-		for _, session := range st.SearchSessions(query, 10) {
-			if len(hits) == 40 {
-				break
+		for i := len(st.Notes) - 1; i >= 0 && len(hits) < 40; i-- {
+			if strings.Contains(strings.ToLower(st.Notes[i].Text), needle) {
+				hits = append(hits, fmt.Sprintf("note %s: %s", st.Notes[i].At.Format("2 Jan 2006"), st.Notes[i].Text))
 			}
-			when := session.Ended
-			if when.IsZero() {
-				when = session.Started
+		}
+		// A project synced before the journal existed still has its digests.
+		if journalErr != nil {
+			for _, session := range st.SearchSessions(query, 10) {
+				if len(hits) == 40 {
+					break
+				}
+				when := session.Ended
+				if when.IsZero() {
+					when = session.Started
+				}
+				label := "unknown date"
+				if !when.IsZero() {
+					label = when.Format("2 Jan 2006 15:04")
+				}
+				title := session.Title
+				if title == "" {
+					title = "Untitled session"
+				}
+				line := fmt.Sprintf("session %s · %s · %s", label, session.Source, title)
+				if session.Did != "" {
+					line += " — " + clipRunes(session.Did, 160)
+				}
+				hits = append(hits, line)
 			}
-			label := "unknown date"
-			if !when.IsZero() {
-				label = when.Format("2 Jan 2006 15:04")
-			}
-			title := session.Title
-			if title == "" {
-				title = "Untitled session"
-			}
-			line := fmt.Sprintf("session %s · %s · %s", label, session.Source, title)
-			if session.Did != "" {
-				line += " — " + clipRunes(session.Did, 160)
-			}
-			hits = append(hits, line)
 		}
 	}
 	if len(hits) == 0 {
-		return "No matches in wiki.md, index.md, AGENTS.md or the session history."
+		return "No matches in the memory files, the journal or the stored notes."
 	}
 	return strings.Join(hits, "\n")
 }

@@ -9,14 +9,16 @@ selects, and tell each agent where they are at session start. The Go engine in
 
 **Memory bank.** `AGENTS.md` holds the user's instructions plus a managed
 `<!-- lore:start -->` block with the session prompt (Freebuff and Codex read
-this file when a session starts). `wiki.md` holds `lore remember` notes and
-session digests. `index.md` holds the code map and recent sessions. Only text
+this file when a session starts). `wiki.md` holds `lore remember` notes, the last five session headlines and a
+pointer to the journal; it is capped so the file every session reads stays
+short. Full digests live in `.lore/journal.md`, which is gitignored and read by
+`lore_search`. `index.md` holds the code map and recent sessions. Only text
 between the markers is rewritten; missing files are created and a file without
 markers gets the block appended.
 
 **Engine.** `Sync` takes `.lore/sync.lock` (stale after three minutes), reads
 changed transcripts, merges digests into `.lore/state.json`, scans the project,
-and rewrites the three blocks atomically. The watcher, Claude hooks, the MCP
+and rewrites the three blocks plus `.lore/journal.md` atomically. The watcher, Claude hooks, the MCP
 server and the dashboard all sync, so the lock is what stops one of them
 overwriting a note another just saved; a process that loses the race returns
 `Skipped` instead of an error. Transcript sizes and modification times are
@@ -100,7 +102,8 @@ each time it is read, so a transcript that grows is counted again; the totals
 describe how much history sits in each source, not how many files are on disk
 now. Worktree ownership needs git; without it a session started in a worktree
 outside the project folder is still skipped. Digests are extractive, not
-model-written. Live
+model-written, and the journal is local: a fresh clone starts with `wiki.md`
+and its headlines, not the full history. Live
 Claude/Codex sessions with the new binary and the dashboard's visual review
 remain to be checked. The Qt app, Arch packaging and Windows installer still
 build from the old sources until the Go desktop replaces them.

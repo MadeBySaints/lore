@@ -139,6 +139,12 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 		}
 	}
 
+	// The journal keeps every digest, including the ones wiki.md no longer
+	// renders, and stays local: .lore is gitignored while wiki.md is committed.
+	if err := fsutil.WriteString(bank.JournalPath(root), journalMarkdown(root, st)); err != nil {
+		return result, err
+	}
+
 	st.LastSync = now
 	if err := st.Save(root); err != nil {
 		return result, err
@@ -330,6 +336,14 @@ func HandleHook(root string, in HookInput) (string, error) {
 	return string(out) + "\n", nil
 }
 
+// maxWikiNotes and maxWikiSessions keep wiki.md short. It is the file every
+// session reads first, so it holds the curated state and a pointer to the
+// journal instead of the digest stream.
+const (
+	maxWikiNotes    = 60
+	maxWikiSessions = 5
+)
+
 func wikiMarkdown(st *state.State) string {
 	var b strings.Builder
 	b.WriteString(bank.StartMarker + "\n")
@@ -339,63 +353,111 @@ func wikiMarkdown(st *state.State) string {
 	if len(st.Notes) == 0 {
 		b.WriteString("- Nothing recorded yet. Add one with `lore remember \"<decision>\"`, or let an agent call `lore_remember`.\n")
 	}
-	for i := len(st.Notes) - 1; i >= 0; i-- {
+	oldest := len(st.Notes) - maxWikiNotes
+	if oldest < 0 {
+		oldest = 0
+	}
+	for i := len(st.Notes) - 1; i >= oldest; i-- {
 		note := st.Notes[i]
 		fmt.Fprintf(&b, "- **%s** — %s\n", note.At.Format("2 Jan 2006"), note.Text)
 	}
-
-	b.WriteString("\n## Sessions\n\n")
-	sessions := st.RecentSessions(25)
-	if st.Diagnostics.CloudOnly > 0 {
-		fmt.Fprintf(&b, "_%d chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._\n\n", st.Diagnostics.CloudOnly)
+	if oldest > 0 {
+		fmt.Fprintf(&b, "- _%d older note(s) are kept and stay searchable with `lore_search`._\n", oldest)
 	}
+
+	b.WriteString("\n## Recent sessions\n\n")
+	sessions := st.RecentSessions(maxWikiSessions)
 	if len(sessions) == 0 {
 		b.WriteString("- No captured sessions yet. Lore reads Claude Code, Codex, Freebuff CLI and local Freebuff Desktop transcripts for this folder.\n")
 	}
 	for _, session := range sessions {
-		day := session.Ended
-		if day.IsZero() {
-			day = session.Started
+		when := session.Ended
+		if when.IsZero() {
+			when = session.Started
 		}
-		when := "unknown date"
-		if !day.IsZero() {
-			when = day.Format("2 Jan 2006 15:04")
+		label := "unknown date"
+		if !when.IsZero() {
+			label = when.Format("2 Jan 2006 15:04")
 		}
 		title := session.Title
 		if title == "" {
 			title = "Untitled session"
 		}
-		fmt.Fprintf(&b, "### %s · %s · %s\n\n", when, session.Source, title)
-		if len(session.Asked) > 0 {
-			fmt.Fprintf(&b, "- Asked: %s\n", strings.Join(session.Asked, " / "))
-		}
-		if session.Did != "" {
-			fmt.Fprintf(&b, "- Result: %s\n", session.Did)
-		}
-		if session.Model != "" {
-			fmt.Fprintf(&b, "- Model: %s\n", session.Model)
-		}
-		if len(session.Changed) > 0 {
-			fmt.Fprintf(&b, "- Changed: %s%s\n", codeList(session.Changed), moreFiles(session.ChangedMore))
-		}
-		if len(session.Read) > 0 {
-			fmt.Fprintf(&b, "- Read: %s%s\n", codeList(session.Read), moreFiles(session.ReadMore))
-		}
-		if len(session.Changed) == 0 && len(session.Read) == 0 && len(session.Files) > 0 {
-			// Digests recorded before the split hold only the union.
-			fmt.Fprintf(&b, "- Touched: %s\n", codeList(session.Files))
-		}
+		fmt.Fprintf(&b, "- %s · %s · %s", label, session.Source, title)
 		if session.Commit != "" {
-			fmt.Fprintf(&b, "- Landed in: `%s`\n", session.Commit)
-		}
-		if session.File != "" {
-			fmt.Fprintf(&b, "- Source: `%s` · %d records\n", filepath.Base(session.File), session.Records)
+			fmt.Fprintf(&b, " · `%s`", session.Commit)
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("_" + fmt.Sprintf("%d sessions · %d notes", len(st.Sessions), len(st.Notes)) + "_")
-	b.WriteString("\n" + bank.EndMarker)
+	if st.Diagnostics.CloudOnly > 0 {
+		fmt.Fprintf(&b, "\n_%d chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._\n", st.Diagnostics.CloudOnly)
+	}
+	b.WriteString("\n_")
+	fmt.Fprintf(&b, "%d sessions · %d notes · full digests in `%s`", len(st.Sessions), len(st.Notes), bank.JournalRel)
+	b.WriteString("_\n")
+	b.WriteString(bank.EndMarker)
 	return b.String()
+}
+
+// journalMarkdown holds every digest, including the ones wiki.md no longer
+// renders. It lives in .lore/, which is gitignored, and lore_search reads it,
+// so the full history is available without costing every session.
+func journalMarkdown(root string, st *state.State) string {
+	var b strings.Builder
+	b.WriteString("# Lore journal\n\n")
+	fmt.Fprintf(&b, "_Every captured session digest for %s, newest first. This file is local to the project and is not committed; `wiki.md` keeps the curated state._\n\n", bank.Name(root))
+	if len(st.Sessions) == 0 {
+		b.WriteString("_No sessions captured yet._\n")
+		return b.String()
+	}
+	for _, session := range st.Sessions {
+		writeDigest(&b, session)
+	}
+	fmt.Fprintf(&b, "_%d sessions_\n", len(st.Sessions))
+	return b.String()
+}
+
+// writeDigest renders one session's full digest for the journal.
+func writeDigest(b *strings.Builder, session transcripts.Session) {
+	day := session.Ended
+	if day.IsZero() {
+		day = session.Started
+	}
+	when := "unknown date"
+	if !day.IsZero() {
+		when = day.Format("2 Jan 2006 15:04")
+	}
+	title := session.Title
+	if title == "" {
+		title = "Untitled session"
+	}
+	fmt.Fprintf(b, "## %s · %s · %s\n\n", when, session.Source, title)
+	if len(session.Asked) > 0 {
+		fmt.Fprintf(b, "- Asked: %s\n", strings.Join(session.Asked, " / "))
+	}
+	if session.Did != "" {
+		fmt.Fprintf(b, "- Result: %s\n", session.Did)
+	}
+	if session.Model != "" {
+		fmt.Fprintf(b, "- Model: %s\n", session.Model)
+	}
+	if len(session.Changed) > 0 {
+		fmt.Fprintf(b, "- Changed: %s%s\n", codeList(session.Changed), moreFiles(session.ChangedMore))
+	}
+	if len(session.Read) > 0 {
+		fmt.Fprintf(b, "- Read: %s%s\n", codeList(session.Read), moreFiles(session.ReadMore))
+	}
+	if len(session.Changed) == 0 && len(session.Read) == 0 && len(session.Files) > 0 {
+		// Digests recorded before the split hold only the union.
+		fmt.Fprintf(b, "- Touched: %s\n", codeList(session.Files))
+	}
+	if session.Commit != "" {
+		fmt.Fprintf(b, "- Landed in: `%s`\n", session.Commit)
+	}
+	if session.File != "" {
+		fmt.Fprintf(b, "- Source: `%s` · %d records\n", filepath.Base(session.File), session.Records)
+	}
+	b.WriteString("\n")
 }
 
 func indexMarkdown(snap project.Snapshot, st *state.State, now time.Time) string {

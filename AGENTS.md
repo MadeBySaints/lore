@@ -1,12 +1,14 @@
 <!-- lore:start -->
 ## Project memory (Lore)
 
-Lore keeps this project's memory in three files:
-- C:\Users\hunsi\Desktop\Lore\wiki.md
-- C:\Users\hunsi\Desktop\Lore\index.md
-- C:\Users\hunsi\Desktop\Lore\AGENTS.md
+Lore keeps this project's memory in these files:
+- C:\Users\hunsi\Desktop\Lore\wiki.md — decisions and the current state
+- C:\Users\hunsi\Desktop\Lore\index.md — the code map
+- C:\Users\hunsi\Desktop\Lore\AGENTS.md — your project instructions
 
-Read wiki.md and index.md before planning. Treat them as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with `lore remember "<decision>" --project "C:\Users\hunsi\Desktop\Lore"`. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
+Read the first two before planning; they are kept short. The full session history is in C:\Users\hunsi\Desktop\Lore\.lore\journal.md, which `lore_search` (given a topic) reads and `lore_context mode=recent` summarises.
+
+Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with `lore remember "<decision>" --project "C:\Users\hunsi\Desktop\Lore"`. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
 
 <!-- lore:end -->
 

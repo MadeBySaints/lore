@@ -42,7 +42,7 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 
 	file := getJSON(t, server.URL+"/api/file?name=wiki.md")
 	text, _ := file["text"].(string)
-	if !strings.Contains(text, "## Sessions") {
+	if !strings.Contains(text, "## Recent sessions") {
 		t.Fatalf("wiki.md not served: %v", file)
 	}
 	bad, err := http.Get(server.URL + "/api/file?name=../secret")

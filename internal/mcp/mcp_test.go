@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"lore/internal/bank"
 )
 
 func TestMCPInitializeListAndRemember(t *testing.T) {
@@ -60,6 +62,21 @@ func TestMCPInitializeListAndRemember(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), "Freebuff reads AGENTS.md at session start") {
 		t.Fatal("note did not reach wiki.md")
+	}
+}
+
+func TestSearchReadsTheJournal(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	journal := "## 1 Nov 2026 · codex · archived\n\n- Result: the migration is additive\n"
+	if err := os.WriteFile(bank.JournalPath(root), []byte(journal), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hits := search(root, "migration is additive")
+	if !strings.Contains(hits, bank.JournalRel) {
+		t.Fatalf("search ignored the journal: %s", hits)
 	}
 }
 

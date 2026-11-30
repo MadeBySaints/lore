@@ -17,9 +17,19 @@ const (
 	WikiFile   = "wiki.md"
 	IndexFile  = "index.md"
 
+	// JournalFile holds every session digest. It lives in the project's local
+	// .lore directory, which is gitignored, so wiki.md can stay short.
+	JournalFile = "journal.md"
+	JournalRel  = ".lore/journal.md"
+
 	StartMarker = "<!-- lore:start -->"
 	EndMarker   = "<!-- lore:end -->"
 )
+
+// JournalPath is the local digest journal for a project.
+func JournalPath(root string) string {
+	return filepath.Join(root, ".lore", JournalFile)
+}
 
 // Files is the order the memory bank is presented in.
 var Files = []string{AgentsFile, WikiFile, IndexFile}
@@ -119,15 +129,18 @@ func Exists(root, name string) bool {
 // use them, and is what hooks inject and AGENTS.md carries for agents without
 // hooks.
 func Prompt(root string) string {
-	return fmt.Sprintf(`Lore keeps this project's memory in three files:
-- %s
-- %s
-- %s
+	return fmt.Sprintf(`Lore keeps this project's memory in these files:
+- %s — decisions and the current state
+- %s — the code map
+- %s — your project instructions
 
-Read wiki.md and index.md before planning. Treat them as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with `+"`lore remember \"<decision>\" --project \"%s\"`"+`. Lore updates these files itself; do not rewrite the generated sections between the lore markers.`,
+Read the first two before planning; they are kept short. The full session history is in %s, which `+"`lore_search`"+` (given a topic) reads and `+"`lore_context mode=recent`"+` summarises.
+
+Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with `+"`lore remember \"<decision>\" --project \"%s\"`"+`. Lore updates these files itself; do not rewrite the generated sections between the lore markers.`,
 		filepath.Join(root, WikiFile),
 		filepath.Join(root, IndexFile),
 		filepath.Join(root, AgentsFile),
+		JournalPath(root),
 		root)
 }
 

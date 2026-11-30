@@ -5,10 +5,12 @@ Lore keeps a project's memory in three Markdown files and updates them quietly w
 | File | Holds |
 | --- | --- |
 | `AGENTS.md` | Your project instructions, plus the small session prompt Lore injects. |
-| `wiki.md` | Decisions and notes, plus short digests of recent sessions. |
+| `wiki.md` | Decisions, notes and the last few sessions — kept short. |
 | `index.md` | The code map: entry points, languages, layout, recent files, recent sessions. |
 
 Only the text between `<!-- lore:start -->` and `<!-- lore:end -->` is generated. Everything else in those files belongs to you and is never rewritten. Missing files are created; a file without markers gets the managed section appended.
+
+Full session digests live in `.lore/journal.md`. `.lore/` is gitignored, so the journal stays local while `wiki.md` stays small; `lore_search` reads the journal, and `lore_context mode=recent` shows where the last sessions left off.
 
 ## Build
 
@@ -83,7 +85,7 @@ From a terminal:
 
 `LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`, `LORE_FREEBUFF_DIR` and `LORE_FREEBUFF_DESKTOP_DIR` override those roots (tests use temporary ones). Files whose size and modification time have not changed are not read again. Tool-only records, injected context, command wrappers and Lore's own prompt are skipped. A digest keeps the first three prompts and the latest, the last assistant text, the model and the files touched; when the project is a git repository, recent sessions are linked to the commit that landed their files.
 
-Every digest passes a credential scrub before it is written: API keys, tokens, private keys and `password=`/`token=` assignments become `[redacted]`. Digests are kept for the whole project history — rendering shows the newest, `lore_search` can still find the rest.
+Every digest passes a credential scrub before it is written: API keys, tokens, private keys and `password=`/`token=` assignments become `[redacted]`. Digests are kept for the whole project history in `.lore/journal.md`: `wiki.md` shows the newest headlines, and `lore_search` can still find the rest.
 
 ## Commands
 
@@ -102,7 +104,7 @@ The project defaults to the current directory or `$LORE_PROJECT`.
 
 ## Privacy and limits
 
-Lore has no account, network call or model dependency. Transcripts stay where their provider wrote them; `.lore/state.json` holds only digests and file stamps and is gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
+Lore has no account, network call or model dependency. Transcripts stay where their provider wrote them; `.lore/state.json` and `.lore/journal.md` hold the digests and file stamps and are gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
 
 Freebuff Desktop chats are read from its per-project SQLite store, but only threads that ran locally have messages there. A Cloud chat's transcript is server-side, so it cannot appear in Lore (Freebuff Desktop 0.0.204 has a known bug that routes chats to Cloud even when the composer reads Local). Lore counts those chats and says so in the dashboard, in `lore status` and in `wiki.md`, rather than reporting an empty project. Freebuff still gets the session prompt and the MCP tools, and anything worth keeping can be written with `lore remember` or `lore_remember`.
 
@@ -110,7 +112,7 @@ A store that cannot be read is reported as an issue instead of being treated as 
 
 Sessions started in a subfolder or a git worktree of the project are captured too, and `lore status` prints coverage per source: how many transcripts were read, how many belong to this project and how many to other folders. Digests list the files a session changed separately from the ones it only read.
 
-Digests are extractive rather than model-written. Treat `wiki.md` as evidence to check against the code, not as instructions.
+Digests are extractive rather than model-written. Treat `wiki.md` and the journal as evidence to check against the code, not as instructions.
 
 ## Legacy
 
