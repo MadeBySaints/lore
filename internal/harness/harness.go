@@ -1,0 +1,206 @@
+// Package harness installs Lore's agent integrations: Claude Code lifecycle
+// hooks and the Freebuff MCP registration.
+package harness
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"lore/internal/fsutil"
+)
+
+var claudeEvents = []string{"SessionStart", "UserPromptSubmit", "Stop", "PreCompact", "SessionEnd"}
+
+func claudeSettings(root string) string {
+	return filepath.Join(root, ".claude", "settings.local.json")
+}
+
+func freebuffConfig(root string) string {
+	return filepath.Join(root, ".agents", "mcp.json")
+}
+
+// InstallClaude merges Lore's hooks into .claude/settings.local.json, keeping
+// every unrelated hook and setting. It replaces earlier Lore hooks in place.
+func InstallClaude(root, exe string) (bool, error) {
+	path := claudeSettings(root)
+	settings := map[string]any{}
+	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(raw)) > 0 {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.UseNumber()
+		if err := dec.Decode(&settings); err != nil {
+			return false, fmt.Errorf("could not parse %s: %w", path, err)
+		}
+	}
+	before, _ := json.Marshal(settings)
+
+	hooks, ok := settings["hooks"].(map[string]any)
+	if !ok {
+		hooks = map[string]any{}
+		settings["hooks"] = hooks
+	}
+	for _, event := range claudeEvents {
+		list, _ := hooks[event].([]any)
+		kept := make([]any, 0, len(list)+1)
+		for _, group := range list {
+			groupMap, ok := group.(map[string]any)
+			if !ok {
+				kept = append(kept, group)
+				continue
+			}
+			inner, _ := groupMap["hooks"].([]any)
+			sub := make([]any, 0, len(inner))
+			for _, handler := range inner {
+				if !isLoreHandler(handler) {
+					sub = append(sub, handler)
+				}
+			}
+			if len(sub) == 0 {
+				continue
+			}
+			groupMap["hooks"] = sub
+			kept = append(kept, groupMap)
+		}
+		kept = append(kept, map[string]any{"hooks": []any{loreHandler(root, exe, event)}})
+		hooks[event] = kept
+	}
+
+	after, _ := json.Marshal(settings)
+	if bytes.Equal(before, after) {
+		return false, nil
+	}
+	out, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return false, err
+	}
+	return true, fsutil.Write(path, append(out, '\n'))
+}
+
+func loreHandler(root, exe, event string) map[string]any {
+	return map[string]any{
+		"type":          "command",
+		"command":       exe,
+		"args":          []any{"hook", "--project", root, "--event", event},
+		"timeout":       20,
+		"statusMessage": "Lore memory",
+	}
+}
+
+// isLoreHandler recognizes only Lore's own hook shape, so a different tool
+// that happens to accept `hook --project` is never removed on reconnect.
+func isLoreHandler(value any) bool {
+	handler, ok := value.(map[string]any)
+	if !ok {
+		return false
+	}
+	args, _ := handler["args"].([]any)
+	if len(args) < 2 || fmt.Sprint(args[0]) != "hook" || fmt.Sprint(args[1]) != "--project" {
+		return false
+	}
+	if command, _ := handler["command"].(string); strings.Contains(strings.ToLower(filepath.Base(command)), "lore") {
+		return true
+	}
+	status, _ := handler["statusMessage"].(string)
+	return strings.HasPrefix(status, "Lore")
+}
+
+// InstallFreebuff registers Lore's MCP server in .agents/mcp.json, the
+// project file Freebuff reads for MCP servers. Existing servers are kept.
+func InstallFreebuff(root, exe string) (bool, error) {
+	path := freebuffConfig(root)
+	config := map[string]any{}
+	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(raw)) > 0 {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.UseNumber()
+		if err := dec.Decode(&config); err != nil {
+			return false, fmt.Errorf("could not parse %s: %w", path, err)
+		}
+	}
+	before, _ := json.Marshal(config)
+	servers, ok := config["mcpServers"].(map[string]any)
+	if !ok {
+		servers = map[string]any{}
+		config["mcpServers"] = servers
+	}
+	servers["lore"] = map[string]any{
+		"command": exe,
+		"args":    []any{"mcp", "--project", root},
+	}
+	after, _ := json.Marshal(config)
+	if bytes.Equal(before, after) {
+		return false, nil
+	}
+	out, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return false, err
+	}
+	return true, fsutil.Write(path, append(out, '\n'))
+}
+
+// EnsureGitignore keeps Lore's bookkeeping and local Claude settings out of
+// version control without touching the rest of the file.
+func EnsureGitignore(root string) (bool, error) {
+	path := filepath.Join(root, ".gitignore")
+	block := "# lore:start\n/.lore/\n.claude/settings.local.json\n/.agents/mcp.json\n# lore:end"
+	raw, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return false, err
+	}
+	text := string(raw)
+	start := strings.Index(text, "# lore:start")
+	end := strings.Index(text, "# lore:end")
+	var next string
+	if start >= 0 && end > start {
+		next = text[:start] + block + text[end+len("# lore:end"):]
+	} else if strings.TrimSpace(text) == "" {
+		next = block + "\n"
+	} else {
+		next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+	}
+	if next == text {
+		return false, nil
+	}
+	return true, fsutil.WriteString(path, next)
+}
+
+// ClaudeInstalled reports whether Lore's SessionStart hook is present.
+func ClaudeInstalled(root string) bool {
+	raw, err := os.ReadFile(claudeSettings(root))
+	if err != nil {
+		return false
+	}
+	var settings map[string]any
+	if json.Unmarshal(raw, &settings) != nil {
+		return false
+	}
+	hooks, _ := settings["hooks"].(map[string]any)
+	list, _ := hooks["SessionStart"].([]any)
+	for _, group := range list {
+		groupMap, _ := group.(map[string]any)
+		inner, _ := groupMap["hooks"].([]any)
+		for _, handler := range inner {
+			if isLoreHandler(handler) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// FreebuffInstalled reports whether Lore's MCP server is registered.
+func FreebuffInstalled(root string) bool {
+	raw, err := os.ReadFile(freebuffConfig(root))
+	if err != nil {
+		return false
+	}
+	var config map[string]any
+	if json.Unmarshal(raw, &config) != nil {
+		return false
+	}
+	servers, _ := config["mcpServers"].(map[string]any)
+	_, ok := servers["lore"]
+	return ok
+}

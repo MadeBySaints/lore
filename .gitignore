@@ -1,4 +1,11 @@
+# lore:start
+/.lore/
+.claude/settings.local.json
+/.agents/mcp.json
+# lore:end
+
 /build/
+rsrc.syso
 /pkgbuild/pkg/
 /pkgbuild/src/
 *.pkg.tar.*

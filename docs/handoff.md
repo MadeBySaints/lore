@@ -1,5 +1,110 @@
 # Development handoff
 
+## Lore 1.0 rebuild (November 29, 2026)
+
+Lore now has one job: keep three Markdown files current in the folder the user
+selects, and tell each agent where they are at session start. The Go engine in
+`cmd/lore` and `internal/` implements that loop; the Qt code in `src/` is the
+0.8 implementation, kept for reference and migration.
+
+**Memory bank.** `AGENTS.md` holds the user's instructions plus a managed
+`<!-- lore:start -->` block with the session prompt (Freebuff and Codex read
+this file when a session starts). `wiki.md` holds `lore remember` notes and
+session digests. `index.md` holds the code map and recent sessions. Only text
+between the markers is rewritten; missing files are created and a file without
+markers gets the block appended.
+
+**Engine.** `Sync` takes `.lore/sync.lock` (stale after three minutes), reads
+changed transcripts, merges digests into `.lore/state.json`, scans the project,
+and rewrites the three blocks atomically. The watcher, Claude hooks, the MCP
+server and the dashboard all sync, so the lock is what stops one of them
+overwriting a note another just saved; a process that loses the race returns
+`Skipped` instead of an error. Transcript sizes and modification times are
+cached, so unchanged files are not read. Digests are never truncated: rendering
+caps how many are shown, not how many are kept, because their file stamps stay
+cached and a dropped digest could never be parsed again. Recent sessions are
+linked to the first commit after them that touched one of their files (at most
+once every ten minutes, for sessions from the last seven days). Index output is
+day-stable, so a no-op sync writes nothing. `Remember` adds a note and syncs
+under the same lock. `Install` creates the files, merges Claude hooks, registers
+the Freebuff MCP server, guards `.gitignore`, and syncs.
+
+**Transcripts.** Claude Code JSONL (`~/.claude/projects`) is filtered by each
+record's `cwd`; Codex rollouts (`~/.codex/sessions`) by `session_meta.cwd`;
+Freebuff CLI chats (`manicode/projects/<folder>/chats`) by the project folder;
+Freebuff Desktop threads by `threads.project_path` in `<project>/.freebuff/desktop-v2.db`
+or the legacy `~/.config/freebuff-desktop/projects/<slug>/desktop-v2.db`.
+A working directory belongs to the project when it is the project folder, a
+folder below it, or a linked git worktree (`git worktree list`, fetched only
+when a path falls outside the folder), so sessions started in a subdirectory or
+on a feature branch are captured instead of dropped. The
+Desktop store is copied (with `-wal` and `-shm`) and queried read-only, so a
+running app is never locked; its `messages.parts_json` has no text column, and
+only `text` parts become prose while `tool`/`changes` parts contribute paths.
+Cloud threads keep a row but no messages, so they are counted in the
+diagnostics (`cloudOnly`) and shown as uncapturable instead of the project
+looking empty; a store that fails to read is reported as an issue and is not
+stamped, so the next sync retries it. `LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`,
+`LORE_FREEBUFF_DIR` and `LORE_FREEBUFF_DESKTOP_DIR` point the roots at temporary
+folders in tests. Tool-only and injected records are skipped; digests keep the
+first three prompts plus the latest, the last assistant text (up to 600
+characters), the thread's model, the files an edit tool changed separately from
+the files the session only read (12 of each, with a count of the rest), and the
+union of both for search and commit matching; an edit after a read moves the
+path to the changed list. Every digest passes a credential scrub before it
+reaches `wiki.md`, which is committed while the provider's transcript is not.
+Each source reports coverage — transcripts read, how many belong to this
+project, how many to other folders — which `lore status` prints, so a source
+that is being skipped is visible instead of looking empty.
+
+**Agents.** Claude Code gets SessionStart, UserPromptSubmit, Stop, PreCompact
+and SessionEnd hooks in `.claude/settings.local.json`, in exec form with the
+absolute executable. SessionStart returns `additionalContext`; every event
+starts a detached sync. Freebuff exposes no lifecycle hook, so its prompt is
+the AGENTS.md block it reads at chat start, and its tools come from
+`.agents/mcp.json` (`lore_context`, `lore_remember`, `lore_search`, `lore_sync`).
+`lore_context` accepts `mode: "recent"` for a resuming handoff (last sessions,
+last request, touched files, matched commit, recent decisions, and an explicit
+note that Lore cannot tell whether the work finished). `lore_search` reads the
+stored digests as well as the three files, so history past the rendered caps
+stays findable.
+
+**Desktop.** `lore desktop` serves the embedded dashboard on `127.0.0.1`, browses
+folders server-side, attaches a project, previews the three files, records notes,
+and runs the 30-second silent watcher. Cross-origin writes are refused. The page
+opens in an Edge app window; `--tray` adds a notification-area icon (Open/Quit)
+so the window can be closed without stopping the watcher, and a second launch
+focuses the window that is already open.
+
+**Validation.** `go test ./...` passes: marker preservation and idempotency, hook
+merge and idempotency, MCP registration, transcript parsing/skipping (including
+Freebuff Desktop local/legacy stores, Cloud-only counting and an unreadable
+store), credential redaction, asked-slot rolling, commit matching (including a
+real temporary git repository), subfolder and git-worktree ownership, source
+coverage, the changed/read split and its caps, lock exclusivity and stale recovery, session
+history kept past the old 300 cap and searchable, no-op sync stability,
+dashboard attach/file/note/detach, cross-origin refusal, MCP
+initialize/list/remember/context/search-cap, duplicate notes, corrupt-state
+refusal, and remember argument parsing. A manual Windows run covered init, the
+SessionStart payload, remember with flags before and after the text, status and
+MCP stdio on a scratch project.
+
+**Limits and next steps.** Freebuff Desktop's local store only has messages for
+threads that ran locally. A Cloud chat is server-side, so those transcripts are
+not captured; the dashboard and `lore status` now count them instead of hiding
+them, and Desktop 0.0.204 can route a chat to Cloud while the composer reads
+Local (freebuff issue #1700). There is still no vendor export for Cloud
+history. Commit linking only works in a git repository and only for sessions
+whose changed files a later commit also touched. Coverage counts a transcript
+each time it is read, so a transcript that grows is counted again; the totals
+describe how much history sits in each source, not how many files are on disk
+now. Worktree ownership needs git; without it a session started in a worktree
+outside the project folder is still skipped. Digests are extractive, not
+model-written. Live
+Claude/Codex sessions with the new binary and the dashboard's visual review
+remain to be checked. The Qt app, Arch packaging and Windows installer still
+build from the old sources until the Go desktop replaces them.
+
 ## Goal
 
 Lore gives a specific software project a persistent memory across Claude Code

@@ -1,0 +1,126 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDashboardAttachesAndServesMemory(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+
+	status := getJSON(t, server.URL+"/api/status")
+	if status["attached"] != false {
+		t.Fatalf("new dashboard is attached: %v", status)
+	}
+
+	attach := postJSON(t, server.URL+"/api/project", map[string]string{"path": root})
+	if attach["ok"] != true {
+		t.Fatalf("attach failed: %v", attach)
+	}
+	status = getJSON(t, server.URL+"/api/status")
+	if status["attached"] != true || status["project"] != root {
+		t.Fatalf("status after attach: %v", status)
+	}
+
+	file := getJSON(t, server.URL+"/api/file?name=wiki.md")
+	text, _ := file["text"].(string)
+	if !strings.Contains(text, "## Sessions") {
+		t.Fatalf("wiki.md not served: %v", file)
+	}
+	bad, err := http.Get(server.URL + "/api/file?name=../secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad.Body.Close()
+	if bad.StatusCode != http.StatusNotFound {
+		t.Fatalf("path outside the bank got status %d", bad.StatusCode)
+	}
+
+	note := postJSON(t, server.URL+"/api/note", map[string]string{"text": "Keep the dashboard loopback only"})
+	if note["ok"] != true || note["added"] != true {
+		t.Fatalf("note failed: %v", note)
+	}
+	file = getJSON(t, server.URL+"/api/file?name=wiki.md")
+	if text, _ := file["text"].(string); !strings.Contains(text, "Keep the dashboard loopback only") {
+		t.Fatal("note did not reach wiki.md")
+	}
+
+	browse := getJSON(t, server.URL+"/api/browse?path="+root)
+	entries, _ := browse["entries"].([]any)
+	if len(entries) < 2 {
+		t.Fatalf("browse returned %v", browse)
+	}
+
+	postJSON(t, server.URL+"/api/detach", map[string]string{})
+	status = getJSON(t, server.URL+"/api/status")
+	if status["attached"] != false {
+		t.Fatalf("detach left the project attached: %v", status)
+	}
+	if projects, _ := status["projects"].([]any); len(projects) != 1 {
+		t.Fatalf("detach dropped the project from the list: %v", status["projects"])
+	}
+}
+
+func TestCrossOriginWritesAreRefused(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	dashboard := New()
+	defer dashboard.Close()
+	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/project", strings.NewReader(`{"path":"."}`))
+	request.Host = "127.0.0.1"
+	request.Header.Set("Origin", "https://evil.example")
+	recorder := httptest.NewRecorder()
+	dashboard.Handler().ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin POST got %d", recorder.Code)
+	}
+}
+
+func getJSON(t *testing.T, url string) map[string]any {
+	t.Helper()
+	response, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var value map[string]any
+	if err := json.NewDecoder(response.Body).Decode(&value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func postJSON(t *testing.T, url string, body any) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.Post(url, "application/json", strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var value map[string]any
+	if err := json.NewDecoder(response.Body).Decode(&value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
