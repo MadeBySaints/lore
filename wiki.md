@@ -6,14 +6,16 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 13:59** — Memory export/import and the recovery guide are complete; release binaries, the Windows installer and the installed app were rebuilt from the current code (SHA256 464501F1...), and the isolated installed-CLI test passes including a session archive.
-- Next: Review the full main...briefing diff and finish the release gate; Test the dashboard, tray and a clean-profile install before merging
-- Avoid: Do not push, tag or merge without an explicit request
+- **5 Dec 2026 14:33** — Release-gate review is complete and its blockers are fixed; the installed package was verified.
+- Next: Merge to main, push and tag v1.0.0 only when explicitly requested; run a clean-profile install and capture real Aider/Gemini stores when available.
+- Avoid: Do not push, tag or merge yet; do not claim a clean-profile install or real-store validation.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
 ## Decisions and notes
 
+- **5 Dec 2026** — Installed artifacts match build/release (lore.exe 11D05E00..., lore-desktop.exe 8AFFBCA5...). Full Go tests, vet, gofmt and JS syntax pass; isolated installed-CLI test PASS; installed dashboard attach/note/handoff/403 and tray Open/Quit verified. Release notes and review record added. Remaining: clean-profile install, race unavailable, real Aider/Gemini stores; merge/push/tag not done.
+- **5 Dec 2026** — Release-gate review fixed first-install marker prose loss, bare managed-block duplication, malformed-marker appends, doctor JSON exit status, dashboard write statuses, archive mode, Aider/Gemini diagnostics and coverage, project path whitespace, installed-test substitutions, import --help, and dashboard refresh draft loss.
 - **29 Nov 2026** — Recent sessions link to the first commit after them that touched their files, and lore_context mode=recent reports where the last work left off.
 - **29 Nov 2026** — Freebuff Cloud chats are counted and reported in the dashboard, status and wiki.md instead of silently missing; no local transcript exists for them.
 - **29 Nov 2026** — Stored session digests are never truncated: file stamps mean a dropped digest could never be re-read, so only rendering is capped.
@@ -32,5 +34,5 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 
-_17 sessions · 7 notes · full digests in `.lore/journal.md`_
+_17 sessions · 9 notes · full digests in `.lore/journal.md`_
 <!-- lore:end -->

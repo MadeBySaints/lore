@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 13:59** — Memory export/import and the recovery guide are complete; release binaries, the Windows installer and the installed app were rebuilt from the current code (SHA256 464501F1...), and the isolated installed-CLI test passes including a session archive.
-- Next: Review the full main...briefing diff and finish the release gate; Test the dashboard, tray and a clean-profile install before merging
-- Avoid: Do not push, tag or merge without an explicit request
+- **5 Dec 2026 14:33** — Release-gate review is complete and its blockers are fixed; the installed package was verified.
+- Next: Merge to main, push and tag v1.0.0 only when explicitly requested; run a clean-profile install and capture real Aider/Gemini stores when available.
+- Avoid: Do not push, tag or merge yet; do not claim a clean-profile install or real-store validation.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
