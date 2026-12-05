@@ -103,19 +103,21 @@ and Inno Setup 6.
   temporary folder, exercises init, targets, hooks, status, doctor, handoff,
   search, archive export/import, a clean second sync and uninstall cleanup.
 - The rebuilt package is installed under `%LOCALAPPDATA%\Programs\LoreGo`; its
-  `lore.exe` hash is `8007401329b8fb4e5da4014e96e93dba69ad85d727f3cde303620f4182742a55`
+  `lore.exe` hash is `0fa59c443f2ce31dfb284e6cb85f844d70372062e1b3a1d0d5811a5f444fa681`
   and its `lore-desktop.exe` hash is
-  `00149b4e0af7b190637866047bd2acccf584e4ae7a3eb7506222bc534d73cf1f`,
+  `25568bb002b4ab3a635688c0f9739e09b5b2ca070d783c647d6e7f5f667904af`,
   both matching `build/release`.
 - The installed dashboard attached a temporary project, served its assets,
   recorded a note and a handoff, refused a foreign origin with 403, and saved a
-  note through the dashboard UI. Its tray **Open** item focused the existing
-  Lore window and left the watcher running; **Quit** exited the tray process and
-  stopped the loopback server.
+  note through the dashboard UI. The installed tray's **Open** command path
+  focused the single Lore window and left the watcher running; its **Quit**
+  command stopped the tray process and the loopback server. The pop-up menu
+  itself was not pointer-clicked in this check.
 - The installed CLI passed `lore init`, a clean `lore sync`, and `lore doctor`
   with every check OK in a fresh temporary project. On a deliberately failing
   project, `lore doctor --json` exits 1; `lore import --help` exits 0.
 - With `.aider.chat.history.md` present as a directory, installed `lore sync`
   reported `aider transcript ... is not a file` instead of treating Aider as
-  unused.
+  unused. With that file exclusively locked, two consecutive installed syncs
+  both reported the read failure instead of caching the first into silence.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.

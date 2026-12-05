@@ -63,8 +63,9 @@ fixes below are now on `briefing`.
   and tray Quit command stopping the loopback server.
 - Installed failure paths: `lore doctor --json` exits 1 on a failing project;
   `lore import --help` exits 0; `lore export` writes the archive; an Aider
-  history path that is a directory is reported, not silently skipped, and a
-  locked Aider history is retried instead of being cached as read.
+  history path that is a directory is reported, not silently skipped, and two
+  consecutive installed syncs while that file was exclusively locked both
+  reported the read failure.
 
 The reviewed build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`;
 both installed hashes match `build/release`. Nothing was merged, pushed or
