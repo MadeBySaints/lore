@@ -91,7 +91,7 @@ The 1.0.1 installer is `build/installer/LoreGo-Setup-1.0.1.exe`
 installed copy matches both hashes and reports `Lore 1.0.1`; `lore doctor`
 exits 0 with preserved-block warnings only, and the isolated installed-package
 test passes on the final source. The in-place upgrade completed without a clean
-Windows profile. Lore 1.0.0 remains
+Windows profile. The 1.0.1 patch is released as tag `v1.0.1`; Lore 1.0.0 remains
 merged into `main` and tagged with annotated tag `v1.0.0`; the tag message
 includes `Board: bh-6a424c4e`. The release source is `d98e00b`. The initial tag
 `57a44c0` on `f415f8b` failed the new macOS/Windows CI matrix; after the path

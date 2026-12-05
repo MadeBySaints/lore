@@ -146,7 +146,7 @@ and Inno Setup 6.
 
 Version 1.0.1 is built from the final 1.0.0 source and installed over the
 existing per-user install. No clean Windows profile is needed. The patch is
-pushed to `origin/main` and has no new tag; `v1.0.0` remains unchanged.
+pushed to `origin/main` and released as `v1.0.1`; `v1.0.0` remains unchanged.
 
 ### 1.0.0 release
 
