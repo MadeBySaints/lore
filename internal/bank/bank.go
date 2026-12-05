@@ -3,6 +3,8 @@
 package bank
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -110,6 +112,26 @@ func SetBlock(path, block string) (bool, error) {
 		return false, nil
 	}
 	return true, fsutil.WriteString(path, next)
+}
+
+// ExtractBlock returns the text between the lore markers, markers included.
+func ExtractBlock(text string) (string, bool) {
+	start := strings.Index(text, StartMarker)
+	if start < 0 {
+		return "", false
+	}
+	end := strings.Index(text[start:], EndMarker)
+	if end < 0 {
+		return "", false
+	}
+	return text[start : start+end+len(EndMarker)], true
+}
+
+// Hash identifies a managed block, so an edit made outside Lore can be detected
+// before the next sync replaces it.
+func Hash(block string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(block)))
+	return hex.EncodeToString(sum[:])
 }
 
 // Read returns a memory bank file.

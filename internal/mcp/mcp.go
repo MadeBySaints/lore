@@ -13,9 +13,11 @@ import (
 	"time"
 
 	"lore/internal/bank"
+	"lore/internal/brief"
 	"lore/internal/engine"
 	"lore/internal/render"
 	"lore/internal/state"
+	"lore/internal/version"
 )
 
 const protocolVersion = "2025-06-18"
@@ -91,7 +93,7 @@ func handle(root string, req request) (any, *rpcError) {
 		return map[string]any{
 			"protocolVersion": protocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "lore", "version": "1.0.0"},
+			"serverInfo":      map[string]any{"name": "lore", "version": version.Version},
 			"instructions":    render.Prompt(root, exe),
 		}, nil
 	case "ping":
@@ -113,14 +115,30 @@ func tools() []tool {
 		}
 		return out
 	}
+	list := func(description string) map[string]any {
+		return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": description}
+	}
 	return []tool{
 		{
 			Name:        "lore_context",
-			Description: "Read the project's Lore memory (wiki.md and index.md). Call once at the start of a session, before planning. Use mode=recent when resuming work: it returns only where the last sessions left off.",
+			Description: "Read the project's Lore memory. Call once at the start of a session, before planning. The latest agent handoff and decisions come first; mode=recent returns only the resuming view. maxBytes keeps the result inside a context budget.",
 			InputSchema: schema(map[string]any{
-				"query": map[string]any{"type": "string", "description": "Optional topic to pull matching lines for"},
-				"mode":  map[string]any{"type": "string", "enum": []string{"full", "recent"}, "description": "full (default) or recent for an in-flight handoff"},
+				"query":    map[string]any{"type": "string", "description": "Optional topic to rank matching sessions and notes"},
+				"mode":     map[string]any{"type": "string", "enum": []string{"full", "recent"}, "description": "full (default) or recent for an in-flight handoff"},
+				"maxBytes": map[string]any{"type": "integer", "description": "Optional context ceiling in bytes (default 24000, minimum 4000)"},
 			}),
+		},
+		{
+			Name:        "lore_handoff",
+			Description: "Record where this session stopped: a short summary, what is next, what to avoid, and open questions. Use it when you stop before the work is finished; the next agent sees it first.",
+			InputSchema: schema(map[string]any{
+				"summary": map[string]any{"type": "string", "description": "What was done, in one or two sentences"},
+				"next":    list("Concrete next steps"),
+				"avoid":   list("Approaches that failed or should not be repeated"),
+				"open":    list("Questions that still need a decision"),
+				"author":  map[string]any{"type": "string", "description": "Optional agent or person name"},
+				"source":  map[string]any{"type": "string", "description": "Optional provider, such as claude-code or codex"},
+			}, "summary"),
 		},
 		{
 			Name:        "lore_remember",
@@ -131,10 +149,20 @@ func tools() []tool {
 		},
 		{
 			Name:        "lore_search",
-			Description: "Search the memory bank and the full session history for a word or phrase and return matching lines.",
+			Description: "Search the ranked session history, notes and memory files. Supports source:, file: and after: filters. Session hits include their result and landed commit.",
 			InputSchema: schema(map[string]any{
-				"query": map[string]any{"type": "string", "description": "Text to find"},
+				"query": map[string]any{"type": "string", "description": "Terms, optionally in quotes, plus source:, file: or after:YYYY-MM"},
+				"limit": map[string]any{"type": "integer", "description": "Maximum session hits (default 8)"},
 			}, "query"),
+		},
+		{
+			Name:        "lore_forget",
+			Description: "Remove a note or forget a session digest. A forgotten session is tombstoned, so a later transcript change cannot bring it back. Identify the source as well as the session ID.",
+			InputSchema: schema(map[string]any{
+				"note":    map[string]any{"type": "string", "description": "Exact note text to remove"},
+				"session": map[string]any{"type": "string", "description": "Session ID to forget"},
+				"source":  map[string]any{"type": "string", "description": "Provider of the session, such as codex"},
+			}),
 		},
 		{
 			Name:        "lore_sync",
@@ -155,17 +183,41 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 	text := func(parts ...string) any {
 		return map[string]any{"content": []map[string]any{{"type": "text", "text": strings.Join(parts, "\n")}}}
 	}
+	stringArg := func(key string) string {
+		value, _ := params.Arguments[key].(string)
+		return strings.TrimSpace(value)
+	}
 	switch params.Name {
 	case "lore_context":
-		query, _ := params.Arguments["query"].(string)
-		mode, _ := params.Arguments["mode"].(string)
+		mode := stringArg("mode")
 		if mode == "recent" {
-			return text(recent(root)), nil
+			return text(brief.Recent(root)), nil
 		}
-		return text(context(root, query)), nil
+		maxBytes := 0
+		if value, ok := params.Arguments["maxBytes"].(float64); ok {
+			maxBytes = int(value)
+		}
+		return text(brief.Context(root, stringArg("query"), maxBytes)), nil
+	case "lore_handoff":
+		summary := stringArg("summary")
+		if summary == "" {
+			return nil, &rpcError{Code: -32602, Message: "summary is required"}
+		}
+		_, err := engine.Handoff(root, state.Handoff{
+			Summary: summary,
+			Next:    stringList(params.Arguments["next"]),
+			Avoid:   stringList(params.Arguments["avoid"]),
+			Open:    stringList(params.Arguments["open"]),
+			Author:  stringArg("author"),
+			Source:  stringArg("source"),
+		}, time.Now())
+		if err != nil {
+			return text("Lore could not record the handoff: " + err.Error()), nil
+		}
+		return text("Handoff recorded. It is now the first thing the next agent reads."), nil
 	case "lore_remember":
-		note, _ := params.Arguments["note"].(string)
-		if strings.TrimSpace(note) == "" {
+		note := stringArg("note")
+		if note == "" {
 			return nil, &rpcError{Code: -32602, Message: "note is required"}
 		}
 		result, added, err := engine.Remember(root, note, time.Now())
@@ -177,11 +229,21 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 		}
 		return text(fmt.Sprintf("Recorded in %s (%d sessions, %d notes).", filepath.Join(root, bank.WikiFile), result.Sessions, result.Notes)), nil
 	case "lore_search":
-		query, _ := params.Arguments["query"].(string)
-		if strings.TrimSpace(query) == "" {
+		query := stringArg("query")
+		if query == "" {
 			return nil, &rpcError{Code: -32602, Message: "query is required"}
 		}
-		return text(search(root, query)), nil
+		limit := 0
+		if value, ok := params.Arguments["limit"].(float64); ok {
+			limit = int(value)
+		}
+		return text(brief.Search(root, query, limit)), nil
+	case "lore_forget":
+		result, removed, err := engine.Forget(root, stringArg("source"), stringArg("session"), stringArg("note"), time.Now())
+		if err != nil {
+			return text("Lore could not forget that: " + err.Error()), nil
+		}
+		return text(fmt.Sprintf("Forgot %d record(s); %d sessions and %d notes remain.", removed, result.Sessions, result.Notes)), nil
 	case "lore_sync":
 		result, err := engine.Sync(root, time.Now())
 		if err != nil {
@@ -196,181 +258,13 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 	}
 }
 
-func context(root, query string) string {
-	var b strings.Builder
-	b.WriteString(render.Prompt(root))
-	b.WriteString("\n\n--- wiki.md ---\n")
-	b.WriteString(trimmed(filepath.Join(root, bank.WikiFile), 14000))
-	b.WriteString("\n\n--- index.md ---\n")
-	b.WriteString(trimmed(filepath.Join(root, bank.IndexFile), 8000))
-	if strings.TrimSpace(query) != "" {
-		b.WriteString("\n\n--- matches for " + query + " ---\n")
-		b.WriteString(search(root, query))
-	}
-	return b.String()
-}
-
-func trimmed(path string, limit int) string {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "(missing)"
-	}
-	text := string(raw)
-	if len(text) > limit {
-		text = text[:limit] + "\n… (truncated; read the file for the rest)"
-	}
-	return text
-}
-
-// search reads the memory files, the local journal and the stored notes, so a
-// digest that wiki.md stopped rendering (or a note past its cap) stays findable.
-func search(root, query string) string {
-	var hits []string
-	needle := strings.ToLower(query)
-	add := func(label, text string) bool {
-		for i, line := range strings.Split(text, "\n") {
-			if !strings.Contains(strings.ToLower(line), needle) {
-				continue
-			}
-			hits = append(hits, fmt.Sprintf("%s:%d: %s", label, i+1, strings.TrimSpace(line)))
-			if len(hits) == 40 {
-				return true
-			}
-		}
-		return false
-	}
-	for _, name := range bank.Files {
-		raw, err := os.ReadFile(filepath.Join(root, name))
-		if err != nil {
-			continue
-		}
-		if add(name, string(raw)) {
-			return strings.Join(hits, "\n")
+func stringList(value any) []string {
+	items, _ := value.([]any)
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if text, ok := item.(string); ok {
+			out = append(out, text)
 		}
 	}
-	journal, journalErr := os.ReadFile(bank.JournalPath(root))
-	if journalErr == nil && add(bank.JournalRel, string(journal)) {
-		return strings.Join(hits, "\n")
-	}
-	if st, err := state.Load(root); err == nil {
-		for i := len(st.Notes) - 1; i >= 0 && len(hits) < 40; i-- {
-			if strings.Contains(strings.ToLower(st.Notes[i].Text), needle) {
-				hits = append(hits, fmt.Sprintf("note %s: %s", st.Notes[i].At.Format("2 Jan 2006"), st.Notes[i].Text))
-			}
-		}
-		// A project synced before the journal existed still has its digests.
-		if journalErr != nil {
-			for _, session := range st.SearchSessions(query, 10) {
-				if len(hits) == 40 {
-					break
-				}
-				when := session.Ended
-				if when.IsZero() {
-					when = session.Started
-				}
-				label := "unknown date"
-				if !when.IsZero() {
-					label = when.Format("2 Jan 2006 15:04")
-				}
-				title := session.Title
-				if title == "" {
-					title = "Untitled session"
-				}
-				line := fmt.Sprintf("session %s · %s · %s", label, session.Source, title)
-				if session.Did != "" {
-					line += " — " + clipRunes(session.Did, 160)
-				}
-				hits = append(hits, line)
-			}
-		}
-	}
-	if len(hits) == 0 {
-		return "No matches in the memory files, the journal or the stored notes."
-	}
-	return strings.Join(hits, "\n")
-}
-
-// recent is the resuming-a-session view: where the last chats left off, not the
-// whole memory bank. It deliberately says what Lore cannot know (whether the
-// work finished) instead of implying a session is complete.
-func recent(root string) string {
-	st, err := state.Load(root)
-	if err != nil {
-		return "Lore could not read its state: " + err.Error()
-	}
-	var b strings.Builder
-	b.WriteString("Where the last sessions left off in " + root + ":\n")
-	sessions := st.RecentSessions(3)
-	if len(sessions) == 0 {
-		b.WriteString("- No captured sessions yet.\n")
-	}
-	for _, session := range sessions {
-		when := session.Ended
-		if when.IsZero() {
-			when = session.Started
-		}
-		label := "unknown date"
-		if !when.IsZero() {
-			label = when.Format("2 Jan 2006 15:04")
-		}
-		title := session.Title
-		if title == "" {
-			title = "Untitled session"
-		}
-		fmt.Fprintf(&b, "\n- %s · %s · %s\n", label, session.Source, title)
-		if len(session.Asked) > 0 {
-			fmt.Fprintf(&b, "  Last request: %s\n", session.Asked[len(session.Asked)-1])
-		}
-		if session.Did != "" {
-			fmt.Fprintf(&b, "  Result: %s\n", clipRunes(session.Did, 300))
-		}
-		if len(session.Changed) > 0 {
-			fmt.Fprintf(&b, "  Changed: %s%s\n", strings.Join(session.Changed, ", "), moreFiles(session.ChangedMore))
-		}
-		if len(session.Read) > 0 {
-			fmt.Fprintf(&b, "  Read: %s%s\n", strings.Join(session.Read, ", "), moreFiles(session.ReadMore))
-		}
-		if len(session.Changed) == 0 && len(session.Read) == 0 && len(session.Files) > 0 {
-			fmt.Fprintf(&b, "  Touched: %s\n", strings.Join(session.Files, ", "))
-		}
-		if session.Commit != "" {
-			fmt.Fprintf(&b, "  Landed in: %s\n", session.Commit)
-		}
-	}
-	if len(st.Diagnostics.Issues) > 0 {
-		b.WriteString("\nCould not read:\n")
-		for _, issue := range st.Diagnostics.Issues {
-			b.WriteString("- " + issue + "\n")
-		}
-	}
-	if st.Diagnostics.CloudOnly > 0 {
-		fmt.Fprintf(&b, "\n%d chat(s) ran in Freebuff Cloud and have no local transcript.\n", st.Diagnostics.CloudOnly)
-	}
-	if len(st.Notes) > 0 {
-		b.WriteString("\nRecent decisions:\n")
-		start := len(st.Notes) - 5
-		if start < 0 {
-			start = 0
-		}
-		for i := len(st.Notes) - 1; i >= start; i-- {
-			fmt.Fprintf(&b, "- %s — %s\n", st.Notes[i].At.Format("2 Jan 2006"), st.Notes[i].Text)
-		}
-	}
-	b.WriteString("\nLore records what was asked and which files were touched, not whether the work finished. Check those files before continuing.\n")
-	return b.String()
-}
-
-func moreFiles(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	return fmt.Sprintf(" (+%d more)", n)
-}
-
-func clipRunes(text string, max int) string {
-	runes := []rune(text)
-	if len(runes) <= max {
-		return text
-	}
-	return strings.TrimSpace(string(runes[:max-1])) + "…"
+	return out
 }

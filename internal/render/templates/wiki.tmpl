@@ -1,7 +1,9 @@
 {{define "wiki"}}{{.Start}}
 _Lore maintains this section. Anything outside the lore markers is left alone._
 
-## Decisions and notes
+{{if .Handoff}}{{.Handoff}}
+
+{{end}}## Decisions and notes
 
 {{.Notes}}
 

@@ -15,7 +15,7 @@ type source interface {
 }
 
 // allSources is also the order `lore status` reports coverage in.
-var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, desktopSource{}}
+var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, desktopSource{}, aiderSource{}, geminiSource{}}
 
 // StampVersion namespaces the cached stamps and the coverage census. Bumping it
 // makes every transcript be read once more, which is how existing projects pick

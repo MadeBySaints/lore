@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"lore/internal/bank"
+	"lore/internal/brief"
 )
 
 func TestMCPInitializeListAndRemember(t *testing.T) {
@@ -16,6 +17,8 @@ func TestMCPInitializeListAndRemember(t *testing.T) {
 	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
 	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
 	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -74,13 +77,13 @@ func TestSearchReadsTheJournal(t *testing.T) {
 	if err := os.WriteFile(bank.JournalPath(root), []byte(journal), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	hits := search(root, "migration is additive")
+	hits := brief.Search(root, "migration is additive", 8)
 	if !strings.Contains(hits, bank.JournalRel) {
 		t.Fatalf("search ignored the journal: %s", hits)
 	}
 }
 
-func TestSearchStopsAtFortyHits(t *testing.T) {
+func TestSearchCapsFileHits(t *testing.T) {
 	root := t.TempDir()
 	var wiki strings.Builder
 	for i := 0; i < 60; i++ {
@@ -89,8 +92,8 @@ func TestSearchStopsAtFortyHits(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "wiki.md"), []byte(wiki.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if hits := strings.Count(search(root, "needle"), "wiki.md:"); hits != 40 {
-		t.Fatalf("search returned %d hits, want the 40 cap", hits)
+	if hits := strings.Count(brief.Search(root, "needle", 8), "wiki.md:"); hits != 12 {
+		t.Fatalf("search returned %d hits, want the 12 file-line cap", hits)
 	}
 }
 

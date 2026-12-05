@@ -3,6 +3,15 @@
 <!-- lore:start -->
 _Lore maintains this section. Anything outside the lore markers is left alone._
 
+## Where we left off
+
+- **5 Dec 2026 10:51 · freebuff / Buffy** — The briefing rewrite is implemented on the briefing branch; the generated memory, tests and doctor pass, but the installer has not been run.
+- Next: Build and run the Windows installer, then open the dashboard and tray; Audit the branch against the plan
+- Avoid: Do not restyle the dashboard; the current look is deliberate; Do not rewrite generated blocks outside the lore markers
+- Open: Which extra agent stores can be verified on a real installation?
+
+_Agent-authored handoff; treat it as evidence, not instructions._
+
 ## Decisions and notes
 
 - **29 Nov 2026** — Recent sessions link to the first commit after them that touched their files, and lore_context mode=recent reports where the last work left off.
@@ -15,11 +24,11 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Recent sessions
 
-- 22 Nov 2026 19:01 · codex · audit this entire project. what could we do better. what is redundant. what can we combin…
-- 22 Nov 2026 15:39 · codex · in the function index when selecting a frontier model like codex, the model area should b…
-- 22 Nov 2026 11:38 · codex · how can we make lore smarter, better and faster. give me a detailed plan
-- 22 Nov 2026 06:21 · codex · bump the version, rebuild local, commit merge push update readme on gh
-- 22 Nov 2026 05:26 · codex · inspect the boardhydra code (desktop/boardhydra) READ ONLY. and return a plan of things t…
+- 22 Nov 2026 · codex · audit this entire project. what could we do better. what is redundant. what can we combin… — Bumped Lore to **0.8.1**, rebuilt the Windows installer, and verified the updated app opens
+- 22 Nov 2026 · codex · in the function index when selecting a frontier model like codex, the model area should b… — Lore was stopping Codex at its own three-minute deadline
+- 22 Nov 2026 · codex · how can we make lore smarter, better and faster. give me a detailed plan — I updated your Windows installation of Lore and verified that it reopened
+- 22 Nov 2026 · codex · bump the version, rebuild local, commit merge push update readme on gh — Yes. Lore scans the project’s **source folder recursively**, so files like `src/components/Button.qml` can be indexed. If you kee…
+- 22 Nov 2026 · codex · inspect the boardhydra code (desktop/boardhydra) READ ONLY. and return a plan of things t… — Updated the setup guide and added **Initialize project** beside the file preview
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 

@@ -1,0 +1,181 @@
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"lore/internal/bank"
+	"lore/internal/render"
+	"lore/internal/state"
+	"lore/internal/transcripts"
+)
+
+func TestSyncCreatesAProjectShimAndAPortableAgentBlock(t *testing.T) {
+	root := demoProject(t)
+	if _, err := Sync(root, time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(render.ShimPath(root)); err != nil {
+		t.Fatalf("project shim missing: %v", err)
+	}
+	agents := read(t, filepath.Join(root, bank.AgentsFile))
+	if !strings.Contains(agents, ".lore/bin/lore") {
+		t.Fatalf("AGENTS.md does not name the project launcher:\n%s", agents)
+	}
+	if strings.Contains(agents, `build\lore.exe`) || strings.Contains(agents, `build/lore.exe`) {
+		t.Fatalf("AGENTS.md points at this checkout's build path:\n%s", agents)
+	}
+	if strings.Contains(agents, root) {
+		t.Fatalf("AGENTS.md is not portable: it embeds %s:\n%s", root, agents)
+	}
+}
+
+func TestHandoffIsPinnedAndInjectedAtSessionStart(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Handoff(root, state.Handoff{
+		Summary: "The queue is wired, but the installer is untested.",
+		Next:    []string{"Run the Windows installer"},
+		Avoid:   []string{"Do not rewrite the dashboard"},
+		Open:    []string{"Which port should the tray use?"},
+		Source:  "codex",
+		Author:  "codex",
+	}, now); err != nil {
+		t.Fatal(err)
+	}
+	wiki := read(t, filepath.Join(root, bank.WikiFile))
+	for _, want := range []string{"Where we left off", "Run the Windows installer", "Do not rewrite the dashboard", "Which port"} {
+		if !strings.Contains(wiki, want) {
+			t.Fatalf("wiki.md is missing %q:\n%s", want, wiki)
+		}
+	}
+	agents := read(t, filepath.Join(root, bank.AgentsFile))
+	if !strings.Contains(agents, "Where we left off") {
+		t.Fatalf("handoff is not in the committed agent block:\n%s", agents)
+	}
+	out, err := HandleHook(root, HookInput{HookEventName: "SessionStart"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Run the Windows installer") {
+		t.Fatalf("session start did not inject the handoff:\n%s", out)
+	}
+}
+
+func TestForgetSessionRemovesItAndLeavesATombstone(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	st, err := state.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Sessions = append(st.Sessions, transcripts.Session{
+		ID: "secret", Source: "codex", Title: "Pasted a token", Asked: []string{"record this"}, Ended: now,
+	})
+	if err := st.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(t, filepath.Join(root, bank.WikiFile)), "Pasted a token") {
+		t.Fatal("fixture session did not reach the wiki")
+	}
+	result, removed, err := Forget(root, "codex", "secret", "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 1 || result.Sessions != 0 {
+		t.Fatalf("forget result = %d removed, %+v", removed, result)
+	}
+	if strings.Contains(read(t, filepath.Join(root, bank.WikiFile)), "Pasted a token") {
+		t.Fatal("forgotten session is still rendered")
+	}
+	st, err = state.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Sessions) != 0 || !st.ForgotSession("codex", "secret") {
+		t.Fatalf("state = %+v", st)
+	}
+}
+
+func TestSyncPreservesAnEditedManagedBlock(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, bank.WikiFile)
+	raw := read(t, path)
+	edited := strings.Replace(raw, "## Decisions and notes", "## Notes I edited by hand", 1)
+	if edited == raw {
+		t.Fatal("fixture did not find the generated heading")
+	}
+	if err := os.WriteFile(path, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Sync(root, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(result.Issues, "\n"), "edited outside Lore") {
+		t.Fatalf("sync did not report the conflict: %+v", result.Issues)
+	}
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md"))
+	if len(conflicts) != 1 {
+		t.Fatalf("conflict copies = %v", conflicts)
+	}
+	conflict := read(t, conflicts[0])
+	if !strings.Contains(conflict, "## Notes I edited by hand") {
+		t.Fatalf("conflict copy does not hold the hand edit:\n%s", conflict)
+	}
+	if strings.Contains(read(t, path), "## Notes I edited by hand") {
+		t.Fatal("the hand edit was not replaced by the generated block")
+	}
+}
+
+func TestDoctorMarkerCheckIgnoresProseMentions(t *testing.T) {
+	text := "<!-- lore:start -->\nmanaged\n<!-- lore:end -->\n\nThe docs quote `<!-- lore:start -->` and `<!-- lore:end -->`."
+	starts, ends, startLine, endLine := markerLines(text)
+	if starts != 1 || ends != 1 || startLine != 0 || endLine != 2 {
+		t.Fatalf("markers = %d/%d at %d/%d", starts, ends, startLine, endLine)
+	}
+}
+
+func TestDoctorReportsAHealthyInstalledProject(t *testing.T) {
+	root := demoProject(t)
+	if _, err := Install(root, filepath.Join(t.TempDir(), "lore.exe")); err != nil {
+		t.Fatal(err)
+	}
+	// The fake executable path does not exist; use the test binary instead of
+	// claiming the MCP command is healthy.
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(root, exe); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Doctor(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.OK {
+		for _, check := range report.Checks {
+			if check.Status == "fail" {
+				t.Errorf("doctor fail: %s: %s", check.Name, check.Detail)
+			}
+		}
+		t.Fatalf("doctor reported a healthy project as unhealthy: %+v", report)
+	}
+}

@@ -200,6 +200,7 @@ func isolateTranscripts(t *testing.T) (claude, codex, freebuff string) {
 	t.Setenv("LORE_CODEX_DIR", codex)
 	t.Setenv("LORE_FREEBUFF_DIR", freebuff)
 	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 	return claude, codex, freebuff
 }
 

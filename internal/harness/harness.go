@@ -180,6 +180,77 @@ func EnsureGitignore(root string) (bool, error) {
 	return true, fsutil.WriteString(path, next)
 }
 
+// InstructionTarget is a project file another agent reads at startup. Cursor
+// needs its MDC frontmatter; the others are plain Markdown.
+var instructionTargets = []struct {
+	Rel  string
+	Head string
+}{
+	{Rel: "CLAUDE.md"},
+	{Rel: "GEMINI.md"},
+	{Rel: ".github/copilot-instructions.md"},
+	{Rel: ".cursor/rules/lore.mdc", Head: "---\ndescription: Lore project memory\nalwaysApply: true\n---\n"},
+}
+
+// InstallInstructionTargets writes the portable memory prompt into the files
+// other agents read. It preserves every byte outside the lore markers and is
+// idempotent. AGENTS.md is handled by the bank, not here.
+func InstallInstructionTargets(root, body string) ([]string, error) {
+	var changed []string
+	body = "<!-- lore:start -->\n" + strings.TrimSpace(body) + "\n<!-- lore:end -->"
+	for _, target := range instructionTargets {
+		path := filepath.Join(root, filepath.FromSlash(target.Rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return changed, err
+		}
+		if target.Head != "" {
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				if err := fsutil.WriteString(path, target.Head); err != nil {
+					return changed, err
+				}
+			}
+		}
+		didChange, err := setBlock(path, body)
+		if err != nil {
+			return changed, err
+		}
+		if didChange {
+			changed = append(changed, target.Rel)
+		}
+	}
+	return changed, nil
+}
+
+// setBlock is the same marker merge the memory bank uses. Keeping it here lets
+// the instruction targets reuse the behavior without importing the bank's
+// project-specific paths.
+func setBlock(path, block string) (bool, error) {
+	block = strings.TrimSpace(block)
+	raw, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return false, err
+	}
+	text := string(raw)
+	startMarker := "<!-- lore:start -->"
+	endMarker := "<!-- lore:end -->"
+	var next string
+	if start := strings.Index(text, startMarker); start >= 0 {
+		if end := strings.Index(text[start:], endMarker); end >= 0 {
+			next = text[:start] + block + text[start+end+len(endMarker):]
+		} else {
+			next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+		}
+	} else if strings.TrimSpace(text) == "" {
+		next = block + "\n"
+	} else {
+		next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+	}
+	if next == text {
+		return false, nil
+	}
+	return true, fsutil.WriteString(path, next)
+}
+
 // ClaudeInstalled reports whether Lore's SessionStart hook is present.
 func ClaudeInstalled(root string) bool {
 	raw, err := os.ReadFile(claudeSettings(root))

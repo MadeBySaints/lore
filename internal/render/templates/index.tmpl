@@ -5,7 +5,23 @@
 
 {{.Entries}}
 
-{{if .Languages}}## Languages
+{{if .Packages}}## Packages
+
+{{.Packages}}
+
+{{end}}{{if .Commands}}## Commands
+
+{{.Commands}}
+
+{{end}}{{if .Tests}}## Tests
+
+{{.Tests}}
+
+{{end}}{{if .Git}}## Git
+
+{{.Git}}
+
+{{end}}{{if .Languages}}## Languages
 
 {{.Languages}}
 

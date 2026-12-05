@@ -9,7 +9,7 @@ _Every captured session digest for demo, newest first. This file is local to the
 - Model: opus
 - Changed: `internal/render/render.go`, `internal/engine/engine.go`
 - Read: `internal/state/state.go`
-- Landed in: `45d1408`
+- Landed in: `45d1408` Split the renderer and cap the wiki
 - Source: `s3.jsonl` · 42 records
 
 ## 4 Dec 2026 09:30 · codex · Delete the Qt tree

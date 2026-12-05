@@ -67,6 +67,35 @@ func redact(text string) string {
 	return text
 }
 
+var secretNames = []string{
+	"openai-style key", "stripe secret key", "stripe restricted key", "github token",
+	"github fine-grained token", "gitlab token", "npm token", "xapp token", "JWT",
+	"AWS access key", "Google API key", "Slack token", "bearer token", "private key",
+	"credential assignment",
+}
+
+// SecretKinds reports the kinds of credential-like text in a document without
+// returning the matching values. Doctor uses it to tell a user what to remove
+// without printing the secret into a terminal or a log.
+func SecretKinds(text string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for i, pattern := range secretPatterns {
+		if !pattern.MatchString(text) {
+			continue
+		}
+		name := "credential"
+		if i < len(secretNames) {
+			name = secretNames[i]
+		}
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 func stripTag(text, tag string) string {
 	for {
 		start := strings.Index(text, "<"+tag+">")

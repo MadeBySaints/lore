@@ -21,12 +21,34 @@ import (
 
 // Version is the schema this build writes. Changing the shape of State means
 // bumping it and adding the conversion to migrate.
-const Version = 1
+const Version = 2
 
 // Note is something the user or an agent asked Lore to keep.
 type Note struct {
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`
+}
+
+// Handoff is an agent-authored record of where work stopped. It is deliberately
+// not tied to a session ID: an MCP server does not know which chat called it,
+// and a handoff is more useful as its own durable record.
+type Handoff struct {
+	At      time.Time `json:"at"`
+	Source  string    `json:"source,omitempty"`
+	Author  string    `json:"author,omitempty"`
+	Summary string    `json:"summary"`
+	Next    []string  `json:"next,omitempty"`
+	Avoid   []string  `json:"avoid,omitempty"`
+	Open    []string  `json:"open,omitempty"`
+}
+
+// Forgotten is a tombstone. A transcript stamp means a forgotten session would
+// otherwise be parsed again after its file changes, so the tombstone is what
+// keeps it forgotten.
+type Forgotten struct {
+	Source string    `json:"source"`
+	ID     string    `json:"id"`
+	At     time.Time `json:"at"`
 }
 
 // State is persisted in <root>/.lore/state.json.
@@ -37,6 +59,13 @@ type State struct {
 	Files       map[string]transcripts.Stamp `json:"files"`
 	LastSync    time.Time                    `json:"lastSync"`
 	Diagnostics transcripts.Diagnostics      `json:"diagnostics,omitempty"`
+	// Handoffs are agent-authored briefings, newest last. Only the latest is
+	// rendered; the history stays searchable.
+	Handoffs  []Handoff   `json:"handoffs,omitempty"`
+	Forgotten []Forgotten `json:"forgotten,omitempty"`
+	// Blocks records the hash of the managed block Lore last wrote per file, so
+	// an edit made outside Lore can be preserved before it is replaced.
+	Blocks map[string]string `json:"blocks,omitempty"`
 	// CommitScan is when git was last asked to link sessions to commits, so a
 	// busy watcher does not run git log on every tick.
 	CommitScan time.Time `json:"commitScan,omitempty"`
@@ -58,7 +87,7 @@ func Load(root string) (*State, error) {
 	path := Path(root)
 	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return &State{Version: Version, Files: map[string]transcripts.Stamp{}}, nil
+		return &State{Version: Version, Files: map[string]transcripts.Stamp{}, Blocks: map[string]string{}}, nil
 	}
 	if err != nil {
 		return &State{Version: Version}, err
@@ -88,15 +117,26 @@ func (s *State) migrate(from int) {
 	if s.Files == nil {
 		s.Files = map[string]transcripts.Stamp{}
 	}
+	if s.Blocks == nil {
+		s.Blocks = map[string]string{}
+	}
 	switch {
 	case from < 1:
-		// Nothing to convert: version 0 had the same field names.
+		// Nothing to convert: version 0 had the same field names for the
+		// fields that existed.
+	case from < 2:
+		// Schema 2 adds handoffs, forget tombstones and managed-block hashes;
+		// empty values are the correct defaults, and existing notes and
+		// sessions carry over unchanged.
 	}
 }
 
 // Save writes the state atomically, keeping one backup of a file it migrated.
 func (s *State) Save(root string) error {
 	s.Version = Version
+	if s.Blocks == nil {
+		s.Blocks = map[string]string{}
+	}
 	out, err := json.MarshalIndent(s, "", " ")
 	if err != nil {
 		return err
@@ -121,7 +161,7 @@ func (s *State) MergeSessions(in []transcripts.Session) {
 		index[old.ID] = i
 	}
 	for _, fresh := range in {
-		if fresh.ID == "" {
+		if fresh.ID == "" || s.ForgotSession(fresh.Source, fresh.ID) {
 			continue
 		}
 		i, ok := index[fresh.ID]
@@ -179,10 +219,10 @@ func (s *State) SearchSessions(needle string, limit int) []transcripts.Session {
 		if limit > 0 && len(out) >= limit {
 			break
 		}
-		if session.Empty() {
+		if session.Empty() || s.ForgotSession(session.Source, session.ID) {
 			continue
 		}
-		haystack := []string{session.Title, session.Did, session.Source, session.Model, session.Commit}
+		haystack := []string{session.Title, session.Did, session.Source, session.Model, session.Commit, session.CommitSubject}
 		haystack = append(haystack, session.Asked...)
 		haystack = append(haystack, session.Files...)
 		if strings.Contains(strings.ToLower(strings.Join(haystack, "\n")), needle) {
@@ -199,7 +239,7 @@ func (s *State) RecentSessions(limit int) []transcripts.Session {
 	}
 	out := make([]transcripts.Session, 0, limit)
 	for _, session := range s.Sessions {
-		if session.Empty() {
+		if session.Empty() || s.ForgotSession(session.Source, session.ID) {
 			continue
 		}
 		out = append(out, session)
@@ -215,9 +255,116 @@ func (s *State) RecentSessions(limit int) []transcripts.Session {
 func (s *State) SessionCount() int {
 	count := 0
 	for _, session := range s.Sessions {
-		if !session.Empty() {
+		if !session.Empty() && !s.ForgotSession(session.Source, session.ID) {
 			count++
 		}
 	}
 	return count
+}
+
+// AddHandoff records an agent-authored briefing. The content is redacted and
+// capped here, because it is rendered into committed files. History is kept,
+// but only the newest record is shown.
+func (s *State) AddHandoff(h Handoff, at time.Time) bool {
+	if h.At.IsZero() {
+		h.At = at
+	}
+	h.Source = clipText(transcripts.Redact(strings.TrimSpace(h.Source)), 60)
+	h.Author = clipText(transcripts.Redact(strings.TrimSpace(h.Author)), 60)
+	h.Summary = clipText(transcripts.Redact(strings.Join(strings.Fields(h.Summary), " ")), 400)
+	h.Next = cleanList(h.Next, 5, 220)
+	h.Avoid = cleanList(h.Avoid, 5, 220)
+	h.Open = cleanList(h.Open, 5, 220)
+	if h.Summary == "" {
+		return false
+	}
+	s.Handoffs = append(s.Handoffs, h)
+	if len(s.Handoffs) > 50 {
+		s.Handoffs = s.Handoffs[len(s.Handoffs)-50:]
+	}
+	return true
+}
+
+// LatestHandoff returns the newest handoff, or nil when none was recorded.
+func (s *State) LatestHandoff() *Handoff {
+	if len(s.Handoffs) == 0 {
+		return nil
+	}
+	return &s.Handoffs[len(s.Handoffs)-1]
+}
+
+// ForgotSession reports whether a session is tombstoned.
+func (s *State) ForgotSession(source, id string) bool {
+	for _, f := range s.Forgotten {
+		if f.Source == source && f.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// ForgetSession removes a session digest and records a tombstone, so a later
+// transcript change cannot bring it back. It returns true when the tombstone is
+// new or a session was removed.
+func (s *State) ForgetSession(source, id string, at time.Time) bool {
+	if source == "" || id == "" {
+		return false
+	}
+	changed := false
+	kept := s.Sessions[:0]
+	for _, session := range s.Sessions {
+		if session.Source == source && session.ID == id {
+			changed = true
+			continue
+		}
+		kept = append(kept, session)
+	}
+	s.Sessions = kept
+	if !s.ForgotSession(source, id) {
+		s.Forgotten = append(s.Forgotten, Forgotten{Source: source, ID: id, At: at})
+		changed = true
+	}
+	return changed
+}
+
+// ForgetNote removes notes whose text matches exactly, ignoring case. It
+// returns how many were removed.
+func (s *State) ForgetNote(text string) int {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return 0
+	}
+	kept := s.Notes[:0]
+	removed := 0
+	for _, note := range s.Notes {
+		if strings.EqualFold(strings.TrimSpace(note.Text), text) {
+			removed++
+			continue
+		}
+		kept = append(kept, note)
+	}
+	s.Notes = kept
+	return removed
+}
+
+func cleanList(values []string, maxItems, maxChars int) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = clipText(transcripts.Redact(strings.Join(strings.Fields(value), " ")), maxChars)
+		if value != "" {
+			out = append(out, value)
+		}
+		if len(out) == maxItems {
+			break
+		}
+	}
+	return out
+}
+
+func clipText(text string, max int) string {
+	runes := []rune(text)
+	if len(runes) <= max {
+		return text
+	}
+	return strings.TrimSpace(string(runes[:max-1])) + "…"
 }

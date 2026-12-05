@@ -28,6 +28,7 @@ func demoProject(t *testing.T) string {
 	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
 	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 	t.Setenv("LORE_NO_SPAWN", "1")
 	return root
 }
@@ -128,6 +129,14 @@ func TestInstallRegistersBothHarnesses(t *testing.T) {
 	gitignore := read(t, filepath.Join(root, ".gitignore"))
 	if !strings.Contains(gitignore, "/.lore/") {
 		t.Fatalf(".gitignore = %q", gitignore)
+	}
+	if len(result.Targets) != 4 {
+		t.Fatalf("instruction targets = %v", result.Targets)
+	}
+	for _, target := range []string{"CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/lore.mdc"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err != nil {
+			t.Fatalf("%s was not installed: %v", target, err)
+		}
 	}
 }
 

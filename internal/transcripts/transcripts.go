@@ -44,9 +44,11 @@ type Session struct {
 	// Execution is the provider's own hint, such as "local" or "cloud".
 	Execution string `json:"execution,omitempty"`
 	// Commit is the short hash of the first commit after the session that
-	// touched one of its files; empty when nothing matched or git is absent.
-	Commit  string `json:"commit,omitempty"`
-	Records int    `json:"records"`
+	// touched one of its files; CommitSubject is that commit's subject, so the
+	// wiki can say what landed instead of only showing a hash.
+	Commit        string `json:"commit,omitempty"`
+	CommitSubject string `json:"commitSubject,omitempty"`
+	Records       int    `json:"records"`
 
 	// changedExtra and readExtra hold the distinct paths beyond maxPaths while a
 	// digest is being built, so the counts survive a long session. They are not
