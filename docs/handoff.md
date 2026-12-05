@@ -143,8 +143,9 @@ leaves a tombstone so a later transcript change cannot resurrect it.
 ### Dashboard
 
 `lore desktop` serves the embedded dashboard on `127.0.0.1`, browses folders
-server-side, attaches a project, previews the three files, records notes, and
-runs the 30-second silent watcher. It is three embedded files under
+server-side, attaches a project, previews the three files, records notes and
+handoffs, and runs the 30-second silent watcher. The handoff form captures the
+summary, next step and avoid note without opening a terminal. It is three embedded files under
 `internal/server/web`: markup, the stylesheet and the script. Keep the styling
 as it is unless the task asks for a visual change; the layout is deliberate.
 Cross-origin writes are refused. The page opens in an Edge app window; `--tray`

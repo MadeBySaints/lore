@@ -53,7 +53,7 @@ From the dashboard:
 ./build/lore desktop
 ```
 
-It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. The dashboard shows the three files, lets you add a note, and syncs on demand.
+It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. The dashboard shows the three files, lets you add a note or handoff, and syncs on demand.
 
 Add `--tray` to keep Lore running from the notification area after the window is closed; the desktop shortcut the installer creates does this. The watcher keeps syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and double-click it to show the dashboard. Running `lore desktop` again while the dashboard is up focuses that window instead of starting a second server.
 

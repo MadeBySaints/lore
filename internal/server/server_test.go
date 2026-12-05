@@ -98,6 +98,23 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 		t.Fatal("note did not reach wiki.md")
 	}
 
+	handoff := postJSON(t, server.URL+"/api/handoff", map[string]string{
+		"summary": "The dashboard can record a handoff",
+		"next":    "Run the release gate",
+		"avoid":   "Do not restyle the dashboard",
+	})
+	if handoff["ok"] != true {
+		t.Fatalf("handoff failed: %v", handoff)
+	}
+	status = getJSON(t, server.URL+"/api/status")
+	if latest, _ := status["status"].(map[string]any)["handoff"].(string); latest != "The dashboard can record a handoff" {
+		t.Fatalf("handoff did not reach status: %v", status)
+	}
+	file = getJSON(t, server.URL+"/api/file?name=wiki.md")
+	if text, _ := file["text"].(string); !strings.Contains(text, "Run the release gate") || !strings.Contains(text, "Do not restyle the dashboard") {
+		t.Fatal("handoff did not reach wiki.md")
+	}
+
 	browse := getJSON(t, server.URL+"/api/browse?path="+root)
 	entries, _ := browse["entries"].([]any)
 	if len(entries) < 2 {

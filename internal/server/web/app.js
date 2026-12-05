@@ -105,7 +105,8 @@ function render() {
     : "";
   main.innerHTML = banner + cloudNotice + issueNotice +
     '<header><div><h1>' + esc(status.name || "Project") + '</h1><div class="path">' + esc(data.project) + '</div></div>' +
-    '<div class="actions"><button class="btn ghost" onclick="syncNow()">Sync now</button>' +
+    '<div class="actions"><button class="btn" onclick="openHandoff()">Handoff</button>' +
+    '<button class="btn ghost" onclick="syncNow()">Sync now</button>' +
     '<button class="btn ghost" onclick="detach()">Detach</button></div></header>' +
     '<div class="stats">' +
       '<div class="stat"><b>' + (status.sessions || 0) + '</b><span>Sessions</span></div>' +
@@ -153,6 +154,43 @@ async function addNote() {
   await refresh();
   state.file = "wiki.md";
   await openProject("wiki.md");
+}
+
+function openHandoff() {
+  for (const id of ["handoffSummary", "handoffNext", "handoffAvoid"]) {
+    document.getElementById(id).value = "";
+  }
+  document.getElementById("handoff").classList.add("open");
+  document.getElementById("handoffSummary").focus();
+}
+
+function closeHandoff() {
+  document.getElementById("handoff").classList.remove("open");
+}
+
+async function saveHandoff() {
+  const summary = document.getElementById("handoffSummary").value.trim();
+  if (!summary) {
+    alert("A handoff needs a summary.");
+    document.getElementById("handoffSummary").focus();
+    return;
+  }
+  const button = document.getElementById("handoffSave");
+  button.disabled = true;
+  try {
+    const data = await api("/api/handoff", {
+      summary,
+      next: document.getElementById("handoffNext").value,
+      avoid: document.getElementById("handoffAvoid").value
+    });
+    if (data.error) { alert(data.error); return; }
+    closeHandoff();
+    await refresh();
+    state.file = "wiki.md";
+    await openProject("wiki.md");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function openPicker() {

@@ -19,6 +19,7 @@ import (
 	"lore/internal/bank"
 	"lore/internal/config"
 	"lore/internal/engine"
+	"lore/internal/state"
 )
 
 // The dashboard is three files under web/ so the styling, the behaviour and the
@@ -170,6 +171,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/detach", s.handleDetach)
 	mux.HandleFunc("/api/sync", s.handleSync)
 	mux.HandleFunc("/api/note", s.handleNote)
+	mux.HandleFunc("/api/handoff", s.handleHandoff)
 	mux.HandleFunc("/api/file", s.handleFile)
 	return loopback(mux)
 }
@@ -315,6 +317,59 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	s.last = result
 	s.mu.Unlock()
 	writeJSON(w, map[string]any{"ok": true, "added": added, "status": s.snapshot()})
+}
+
+func (s *Server) handleHandoff(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Summary string `json:"summary"`
+		Next    string `json:"next"`
+		Avoid   string `json:"avoid"`
+	}
+	if err := decode(r, &body); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(body.Summary) == "" {
+		http.Error(w, "a handoff needs a summary", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	root := s.root
+	s.mu.Unlock()
+	if root == "" {
+		http.Error(w, "no project attached", http.StatusConflict)
+		return
+	}
+	result, err := engine.Handoff(root, state.Handoff{
+		Summary: body.Summary,
+		Next:    splitLines(body.Next),
+		Avoid:   splitLines(body.Avoid),
+		Source:  "dashboard",
+	}, time.Now())
+	if err != nil {
+		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	s.mu.Lock()
+	s.last = result
+	s.lastErr = ""
+	s.mu.Unlock()
+	writeJSON(w, map[string]any{"ok": true, "result": result, "status": s.snapshot()})
+}
+
+func splitLines(value string) []string {
+	var out []string
+	for _, line := range strings.Split(value, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			out = append(out, line)
+		}
+	}
+	return out
 }
 
 func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
