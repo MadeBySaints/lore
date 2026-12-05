@@ -96,7 +96,6 @@ func (c *collector) parseCodex(path, source string) (Session, bool) {
 				c.coverOther(source)
 				return Session{}, false
 			}
-			c.coverMatched(source)
 			session.ID = line.Payload.ID
 			at := parseTime(line.Payload.Timestamp)
 			if !at.IsZero() {

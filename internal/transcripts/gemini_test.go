@@ -18,7 +18,7 @@ func TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched(t *testing.T
 	if err := os.WriteFile(filepath.Join(project, ".project_root"), []byte(root+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	writeText(t, filepath.Join(chats, "broken.jsonl"), `{"sessionId":"broken",`)
+	writeText(t, filepath.Join(chats, "broken.jsonl"), `{"sessionId":"partial","type":"user","content":"A valid prompt"}`+"\n"+`{"sessionId":"partial",`)
 	isolateTranscripts(t)
 	t.Setenv("LORE_GEMINI_DIR", gemini)
 

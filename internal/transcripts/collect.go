@@ -166,6 +166,7 @@ func (c *collector) visit(path, source string, parse func(string, string) (Sessi
 	}
 	c.coverSeen(source)
 	if ok && session.ID != "" {
+		c.coverMatched(source)
 		c.out = append(c.out, session)
 	}
 }

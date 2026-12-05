@@ -85,7 +85,6 @@ func (c *collector) parseAider(path, source string) (Session, bool) {
 	if session.Records == 0 {
 		return Session{}, false
 	}
-	c.coverMatched(source)
 	if session.Title == "" {
 		session.Title = "Untitled session"
 	}

@@ -17,7 +17,7 @@ fixes below are now on `briefing`.
 | Failed dashboard attach, note and sync writes returned HTTP 200 with an `error` body. | They now return a real 500. `TestHandoffAPIReportsInvalidAndFailedWrites` covers a failed note and sync. |
 | `lore export` wrote a sensitive archive world-readable on Unix. | Added `fsutil.WritePrivate` and used it for archive output. Windows has no Unix mode bits, so this is a best-effort guard there. |
 | An existing but unreadable Aider or Gemini store looked like an absent optional store. | Aider's history path is now visited like every other transcript: a stat failure is reported, a non-file path is reported, and only a missing history stays silent. Gemini reports open and decode errors as a diagnostic without counting matched coverage. `TestAiderReportsANonFileHistory` and `TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched`. |
-| A transcript whose read failed was still stamped, so the next sync skipped it and the diagnostic vanished. | Failed transcript reads are not cached. Aider and Gemini retry on every sync until readable, with `TestAiderLockedHistoryIsRetried` and the two-sync malformed Gemini test. |
+| A transcript whose read failed was still stamped, so the next sync skipped it and the diagnostic vanished. | Failed transcript reads are not cached. Aider, Gemini and Freebuff retry on every sync until readable, and matched coverage is recorded only after a parse succeeds. `TestAiderLockedHistoryIsRetried`, the two-sync malformed Gemini test and the Freebuff invalid-JSON test cover it. |
 | Gemini recorded `matched` coverage before parsing, so an empty or malformed file looked read. | `coverMatched` runs only after a session produces records. Existing Gemini and Aider ownership tests still pass. |
 | Project discovery stripped leading and trailing whitespace from git paths. | Exact `git ls-files -z` paths are no longer trimmed in `internal/project/gitmap.go` and `scan.go`. |
 | The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
@@ -65,7 +65,8 @@ fixes below are now on `briefing`.
   `lore import --help` exits 0; `lore export` writes the archive; an Aider
   history path that is a directory is reported, not silently skipped, and two
   consecutive installed syncs while that file was exclusively locked both
-  reported the read failure.
+  reported the read failure. A partly valid Gemini transcript and a malformed
+  Freebuff chat are reported and do not add matched coverage.
 
 The reviewed build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`;
 both installed hashes match `build/release`. Nothing was merged, pushed or

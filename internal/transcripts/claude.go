@@ -84,7 +84,6 @@ func (c *collector) parseClaude(path, source string) (Session, bool) {
 				return Session{}, false
 			}
 			matched = true
-			c.coverMatched(source)
 		}
 		if !matched || line.Message == nil {
 			continue

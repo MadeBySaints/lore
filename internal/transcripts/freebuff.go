@@ -2,6 +2,7 @@ package transcripts
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,6 +57,7 @@ func (c *collector) parseFreebuff(path, source string) (Session, bool) {
 			Messages []map[string]any `json:"messages"`
 		}
 		if json.Unmarshal(raw, &wrapper) != nil {
+			c.storeError(source, path, errors.New("invalid chat JSON"))
 			return Session{}, false
 		}
 		messages = wrapper.Messages
@@ -63,7 +65,6 @@ func (c *collector) parseFreebuff(path, source string) (Session, bool) {
 	if len(messages) == 0 {
 		return Session{}, false
 	}
-	c.coverMatched(source)
 	session := Session{ID: filepath.Base(filepath.Dir(path)), Source: source, File: path}
 	if info, err := os.Stat(path); err == nil {
 		session.Ended = info.ModTime()
