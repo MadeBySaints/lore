@@ -4,10 +4,8 @@ package engine
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"lore/internal/bank"
@@ -15,6 +13,7 @@ import (
 	"lore/internal/harness"
 	"lore/internal/proc"
 	"lore/internal/project"
+	"lore/internal/render"
 	"lore/internal/state"
 	"lore/internal/transcripts"
 )
@@ -120,14 +119,18 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 	if snapErr != nil {
 		return result, snapErr
 	}
+	docs, err := render.Bank(root, st, snap, now)
+	if err != nil {
+		return result, err
+	}
 
 	blocks := []struct {
 		name string
 		body string
 	}{
-		{bank.AgentsFile, bank.AgentBlock(root)},
-		{bank.WikiFile, wikiMarkdown(st)},
-		{bank.IndexFile, indexMarkdown(snap, st, now)},
+		{bank.AgentsFile, docs.Agent},
+		{bank.WikiFile, docs.Wiki},
+		{bank.IndexFile, docs.Index},
 	}
 	for _, block := range blocks {
 		changed, err := bank.SetBlock(filepath.Join(root, block.name), block.body)
@@ -141,7 +144,7 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 
 	// The journal keeps every digest, including the ones wiki.md no longer
 	// renders, and stays local: .lore is gitignored while wiki.md is committed.
-	if err := fsutil.WriteString(bank.JournalPath(root), journalMarkdown(root, st)); err != nil {
+	if err := fsutil.WriteString(bank.JournalPath(root), docs.Journal); err != nil {
 		return result, err
 	}
 
@@ -326,7 +329,7 @@ func HandleHook(root string, in HookInput) (string, error) {
 		"suppressOutput": true,
 		"hookSpecificOutput": map[string]any{
 			"hookEventName":     "SessionStart",
-			"additionalContext": bank.Prompt(root),
+			"additionalContext": render.Prompt(root),
 		},
 	}
 	out, err := json.Marshal(payload)
@@ -334,237 +337,4 @@ func HandleHook(root string, in HookInput) (string, error) {
 		return "", err
 	}
 	return string(out) + "\n", nil
-}
-
-// maxWikiNotes and maxWikiSessions keep wiki.md short. It is the file every
-// session reads first, so it holds the curated state and a pointer to the
-// journal instead of the digest stream.
-const (
-	maxWikiNotes    = 60
-	maxWikiSessions = 5
-)
-
-func wikiMarkdown(st *state.State) string {
-	var b strings.Builder
-	b.WriteString(bank.StartMarker + "\n")
-	b.WriteString("_Lore maintains this section. Anything outside the lore markers is left alone._\n\n")
-
-	b.WriteString("## Decisions and notes\n\n")
-	if len(st.Notes) == 0 {
-		b.WriteString("- Nothing recorded yet. Add one with `lore remember \"<decision>\"`, or let an agent call `lore_remember`.\n")
-	}
-	oldest := len(st.Notes) - maxWikiNotes
-	if oldest < 0 {
-		oldest = 0
-	}
-	for i := len(st.Notes) - 1; i >= oldest; i-- {
-		note := st.Notes[i]
-		fmt.Fprintf(&b, "- **%s** — %s\n", note.At.Format("2 Jan 2006"), note.Text)
-	}
-	if oldest > 0 {
-		fmt.Fprintf(&b, "- _%d older note(s) are kept and stay searchable with `lore_search`._\n", oldest)
-	}
-
-	b.WriteString("\n## Recent sessions\n\n")
-	sessions := st.RecentSessions(maxWikiSessions)
-	if len(sessions) == 0 {
-		b.WriteString("- No captured sessions yet. Lore reads Claude Code, Codex, Freebuff CLI and local Freebuff Desktop transcripts for this folder.\n")
-	}
-	for _, session := range sessions {
-		when := session.Ended
-		if when.IsZero() {
-			when = session.Started
-		}
-		label := "unknown date"
-		if !when.IsZero() {
-			label = when.Format("2 Jan 2006 15:04")
-		}
-		title := session.Title
-		if title == "" {
-			title = "Untitled session"
-		}
-		fmt.Fprintf(&b, "- %s · %s · %s", label, session.Source, title)
-		if session.Commit != "" {
-			fmt.Fprintf(&b, " · `%s`", session.Commit)
-		}
-		b.WriteString("\n")
-	}
-	if st.Diagnostics.CloudOnly > 0 {
-		fmt.Fprintf(&b, "\n_%d chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._\n", st.Diagnostics.CloudOnly)
-	}
-	b.WriteString("\n_")
-	fmt.Fprintf(&b, "%d sessions · %d notes · full digests in `%s`", len(st.Sessions), len(st.Notes), bank.JournalRel)
-	b.WriteString("_\n")
-	b.WriteString(bank.EndMarker)
-	return b.String()
-}
-
-// journalMarkdown holds every digest, including the ones wiki.md no longer
-// renders. It lives in .lore/, which is gitignored, and lore_search reads it,
-// so the full history is available without costing every session.
-func journalMarkdown(root string, st *state.State) string {
-	var b strings.Builder
-	b.WriteString("# Lore journal\n\n")
-	fmt.Fprintf(&b, "_Every captured session digest for %s, newest first. This file is local to the project and is not committed; `wiki.md` keeps the curated state._\n\n", bank.Name(root))
-	if len(st.Sessions) == 0 {
-		b.WriteString("_No sessions captured yet._\n")
-		return b.String()
-	}
-	for _, session := range st.Sessions {
-		writeDigest(&b, session)
-	}
-	fmt.Fprintf(&b, "_%d sessions_\n", len(st.Sessions))
-	return b.String()
-}
-
-// writeDigest renders one session's full digest for the journal.
-func writeDigest(b *strings.Builder, session transcripts.Session) {
-	day := session.Ended
-	if day.IsZero() {
-		day = session.Started
-	}
-	when := "unknown date"
-	if !day.IsZero() {
-		when = day.Format("2 Jan 2006 15:04")
-	}
-	title := session.Title
-	if title == "" {
-		title = "Untitled session"
-	}
-	fmt.Fprintf(b, "## %s · %s · %s\n\n", when, session.Source, title)
-	if len(session.Asked) > 0 {
-		fmt.Fprintf(b, "- Asked: %s\n", strings.Join(session.Asked, " / "))
-	}
-	if session.Did != "" {
-		fmt.Fprintf(b, "- Result: %s\n", session.Did)
-	}
-	if session.Model != "" {
-		fmt.Fprintf(b, "- Model: %s\n", session.Model)
-	}
-	if len(session.Changed) > 0 {
-		fmt.Fprintf(b, "- Changed: %s%s\n", codeList(session.Changed), moreFiles(session.ChangedMore))
-	}
-	if len(session.Read) > 0 {
-		fmt.Fprintf(b, "- Read: %s%s\n", codeList(session.Read), moreFiles(session.ReadMore))
-	}
-	if len(session.Changed) == 0 && len(session.Read) == 0 && len(session.Files) > 0 {
-		// Digests recorded before the split hold only the union.
-		fmt.Fprintf(b, "- Touched: %s\n", codeList(session.Files))
-	}
-	if session.Commit != "" {
-		fmt.Fprintf(b, "- Landed in: `%s`\n", session.Commit)
-	}
-	if session.File != "" {
-		fmt.Fprintf(b, "- Source: `%s` · %d records\n", filepath.Base(session.File), session.Records)
-	}
-	b.WriteString("\n")
-}
-
-func indexMarkdown(snap project.Snapshot, st *state.State, now time.Time) string {
-	var b strings.Builder
-	b.WriteString(bank.StartMarker + "\n")
-	fmt.Fprintf(&b, "_Generated by Lore on %s · %d files · %d lines_\n\n",
-		now.Format("2 Jan 2006"), snap.TotalFiles, snap.TotalLines)
-
-	b.WriteString("## Start here\n\n")
-	if snap.Manifest != "" {
-		fmt.Fprintf(&b, "- %s\n", snap.Manifest)
-	}
-	if len(snap.Entries) == 0 {
-		b.WriteString("- No entry files detected.\n")
-	}
-	for _, entry := range snap.Entries {
-		fmt.Fprintf(&b, "- `%s`\n", entry)
-	}
-
-	if len(snap.Languages) > 0 {
-		b.WriteString("\n## Languages\n\n")
-		for _, language := range snap.Languages {
-			fmt.Fprintf(&b, "- %s — %d files\n", language.Name, language.Files)
-		}
-	}
-
-	b.WriteString("\n## Layout\n\n")
-	for _, folder := range snap.Folders {
-		label := folder.Name
-		if label != "root files" {
-			label += "/"
-		}
-		if folder.Lines > 0 {
-			fmt.Fprintf(&b, "- `%s` — %d files, %d lines\n", label, folder.Files, folder.Lines)
-		} else {
-			fmt.Fprintf(&b, "- `%s` — %d files\n", label, folder.Files)
-		}
-	}
-	if snap.Truncated {
-		b.WriteString("- The walk stopped at the file cap; deep folders may be missing.\n")
-	}
-
-	if len(snap.Changed) > 0 {
-		b.WriteString("\n## Recently changed\n\n")
-		for _, file := range snap.Changed {
-			fmt.Fprintf(&b, "- `%s` — %s\n", file.Rel, fileDay(now, file.Mod))
-		}
-	}
-
-	b.WriteString("\n## Sessions\n\n")
-	sessions := st.RecentSessions(10)
-	if len(sessions) == 0 {
-		b.WriteString("- No captured sessions yet.\n")
-	}
-	for _, session := range sessions {
-		when := session.Ended
-		if when.IsZero() {
-			when = session.Started
-		}
-		label := "unknown date"
-		if !when.IsZero() {
-			label = when.Format("2 Jan 2006")
-		}
-		title := session.Title
-		if title == "" {
-			title = "Untitled session"
-		}
-		fmt.Fprintf(&b, "- %s · %s · %s\n", label, session.Source, title)
-	}
-	if st.Diagnostics.CloudOnly > 0 {
-		fmt.Fprintf(&b, "- %d chat(s) ran in Freebuff Cloud and have no local transcript.\n", st.Diagnostics.CloudOnly)
-	}
-	b.WriteString("\n" + bank.EndMarker)
-	return b.String()
-}
-
-func moreFiles(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	return fmt.Sprintf(" (+%d more)", n)
-}
-
-func codeList(files []string) string {
-	parts := make([]string, 0, len(files))
-	for _, file := range files {
-		parts = append(parts, "`"+file+"`")
-	}
-	return strings.Join(parts, ", ")
-}
-
-// fileDay keeps the index stable between syncs: it only changes when the
-// calendar day of the file's modification does.
-func fileDay(now, mod time.Time) string {
-	if mod.IsZero() {
-		return "unknown"
-	}
-	y1, m1, d1 := now.Date()
-	y2, m2, d2 := mod.Date()
-	today := time.Date(y1, m1, d1, 0, 0, 0, 0, time.UTC)
-	day := time.Date(y2, m2, d2, 0, 0, 0, 0, time.UTC)
-	switch {
-	case today.Equal(day):
-		return "today"
-	case today.AddDate(0, 0, -1).Equal(day):
-		return "yesterday"
-	default:
-		return mod.Format("2 Jan 2006")
-	}
 }

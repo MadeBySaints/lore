@@ -2,11 +2,11 @@
 
 [Setup]
 AppId={{9F2B7C64-3D21-4A0E-9C8B-6E4D1F7A2B55}
-AppName=Lore (Go rebuild)
+AppName=Lore
 AppVersion={#AppVersion}
 AppPublisher=MadeBySaints
 DefaultDirName={localappdata}\Programs\LoreGo
-DefaultGroupName=Lore (Go rebuild)
+DefaultGroupName=Lore
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -31,7 +31,7 @@ Source: "..\build\release\lore-desktop.exe"; DestDir: "{app}"; Flags: ignorevers
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Lore (Go rebuild)"; Filename: "{app}\lore-desktop.exe"; WorkingDir: "{app}"; AppUserModelID: "MadeBySaints.LoreGo"
+Name: "{userprograms}\Lore"; Filename: "{app}\lore-desktop.exe"; WorkingDir: "{app}"; AppUserModelID: "MadeBySaints.LoreGo"
 Name: "{userdesktop}\Lore"; Filename: "{app}\lore-desktop.exe"; WorkingDir: "{app}"; AppUserModelID: "MadeBySaints.LoreGo"; Tasks: desktopicon
 
 [Run]

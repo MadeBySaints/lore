@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lore</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23FFD60A'/%3E%3Cpath d='M18 14h9v33h22v8H18z' fill='%23131611'/%3E%3Cpath d='M37 14h12v12H37z' fill='%23131611'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app">
+  <aside>
+    <div class="brand"><b>Lore</b><span>memory</span></div>
+    <div>
+      <div class="label">Projects</div>
+      <div class="projects" id="projects"></div>
+    </div>
+    <button class="btn ghost" onclick="openPicker()">Choose a folder…</button>
+    <div class="spacer"></div>
+    <div class="hint">Lore watches the attached folder and keeps AGENTS.md, wiki.md and index.md current. Agents get the prompt from these files and from Lore's hook.</div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<div class="modal" id="picker">
+  <div class="sheet">
+    <header><h2>Choose a project folder</h2><button class="btn ghost" style="margin-left:auto" onclick="closePicker()">Close</button></header>
+    <div class="roots" id="roots"></div>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="dirs" id="dirs"></div>
+    <footer>
+      <span class="grow hint" id="pickPath"></span>
+      <button class="btn" id="pickUse" onclick="useFolder()">Use this folder</button>
+    </footer>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

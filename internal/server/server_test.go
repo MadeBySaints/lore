@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,6 +27,16 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	server := httptest.NewServer(dashboard.Handler())
 	defer server.Close()
 
+	page, err := http.Get(server.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	if page.StatusCode != http.StatusOK || !strings.Contains(string(home), "<title>Lore</title>") {
+		t.Fatalf("dashboard home = %d %q", page.StatusCode, home)
+	}
+
 	status := getJSON(t, server.URL+"/api/status")
 	if status["attached"] != false {
 		t.Fatalf("new dashboard is attached: %v", status)
@@ -44,6 +55,16 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	text, _ := file["text"].(string)
 	if !strings.Contains(text, "## Recent sessions") {
 		t.Fatalf("wiki.md not served: %v", file)
+	}
+	for _, asset := range []string{"/styles.css", "/app.js"} {
+		response, err := http.Get(server.URL + asset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("%s was not served from the embedded dashboard: %d", asset, response.StatusCode)
+		}
 	}
 	bad, err := http.Get(server.URL + "/api/file?name=../secret")
 	if err != nil {

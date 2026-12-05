@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,7 +9,6 @@ import (
 
 	"lore/internal/bank"
 	"lore/internal/state"
-	"lore/internal/transcripts"
 )
 
 func demoProject(t *testing.T) string {
@@ -171,47 +169,6 @@ func TestSyncRendersChangedFilesAndCoverage(t *testing.T) {
 	}
 	if len(status.Coverage) != 1 || status.Coverage[0].Source != "claude-code" || status.Coverage[0].Matched != 1 {
 		t.Fatalf("status coverage = %+v", status.Coverage)
-	}
-}
-
-func TestWikiStaysShortAndTheJournalKeepsEverything(t *testing.T) {
-	root := demoProject(t)
-	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
-	st := &state.State{}
-	for i := 0; i < maxWikiNotes+3; i++ {
-		st.Notes = append(st.Notes, state.Note{At: now, Text: fmt.Sprintf("note %02d", i)})
-	}
-	for i := 0; i < 8; i++ {
-		st.Sessions = append(st.Sessions, transcripts.Session{
-			ID:     fmt.Sprintf("s%d", i),
-			Source: "codex",
-			Title:  fmt.Sprintf("session %d", i),
-			Ended:  now.Add(-time.Duration(i) * time.Hour),
-			Did:    fmt.Sprintf("result %d", i),
-		})
-	}
-	wiki := wikiMarkdown(st)
-	if strings.Contains(wiki, "note 00") {
-		t.Fatalf("wiki.md kept the oldest note past its cap:\n%s", wiki)
-	}
-	if !strings.Contains(wiki, "older note(s)") {
-		t.Fatalf("wiki.md does not say where the older notes went:\n%s", wiki)
-	}
-	if strings.Contains(wiki, "result 7") {
-		t.Fatalf("wiki.md rendered a digest instead of a headline:\n%s", wiki)
-	}
-	if n := strings.Count(wiki, "· codex ·"); n != maxWikiSessions {
-		t.Fatalf("wiki.md shows %d session headlines, want %d:\n%s", n, maxWikiSessions, wiki)
-	}
-	if !strings.Contains(wiki, bank.JournalRel) {
-		t.Fatalf("wiki.md does not point at the journal:\n%s", wiki)
-	}
-	journal := journalMarkdown(root, st)
-	if !strings.Contains(journal, "session 7") || !strings.Contains(journal, "result 7") {
-		t.Fatalf("the journal dropped an older session:\n%s", journal)
-	}
-	if !strings.Contains(journal, "result 0") {
-		t.Fatalf("the journal dropped the newest digest:\n%s", journal)
 	}
 }
 

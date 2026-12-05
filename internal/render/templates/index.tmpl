@@ -1,0 +1,24 @@
+{{define "index"}}{{.Start}}
+{{.Generated}}
+
+## Start here
+
+{{.Entries}}
+
+{{if .Languages}}## Languages
+
+{{.Languages}}
+
+{{end}}## Layout
+
+{{.Layout}}
+
+{{if .Changed}}## Recently changed
+
+{{.Changed}}
+
+{{end}}## Sessions
+
+{{.Sessions}}
+
+{{.End}}{{end}}

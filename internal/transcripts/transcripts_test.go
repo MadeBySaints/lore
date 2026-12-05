@@ -10,6 +10,20 @@ import (
 	"time"
 )
 
+func TestEverySourceHasAUniqueName(t *testing.T) {
+	seen := map[string]bool{}
+	for _, src := range allSources {
+		name := src.Name()
+		if name == "" {
+			t.Fatalf("%T has no name", src)
+		}
+		if seen[name] {
+			t.Fatalf("%q is used by two sources", name)
+		}
+		seen[name] = true
+	}
+}
+
 func TestCollectReadsClaudeSessionsForThisProject(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(t.TempDir(), "-project")

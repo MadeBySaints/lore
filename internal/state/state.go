@@ -1,5 +1,9 @@
 // Package state stores Lore's bookkeeping: which transcripts were read, the
 // recorded notes, and the session digests rendered into the memory bank.
+//
+// The file is versioned. A newer Lore may write a schema this build does not
+// understand, so Load refuses it instead of silently overwriting notes; an
+// older file is migrated and copied to state.json.bak before it is rewritten.
 package state
 
 import (
@@ -15,6 +19,8 @@ import (
 	"lore/internal/transcripts"
 )
 
+// Version is the schema this build writes. Changing the shape of State means
+// bumping it and adding the conversion to migrate.
 const Version = 1
 
 // Note is something the user or an agent asked Lore to keep.
@@ -34,6 +40,10 @@ type State struct {
 	// CommitScan is when git was last asked to link sessions to commits, so a
 	// busy watcher does not run git log on every tick.
 	CommitScan time.Time `json:"commitScan,omitempty"`
+
+	// needsBackup is set when Load had to migrate an older file, so Save keeps
+	// the original once before replacing it. It is not persisted.
+	needsBackup bool
 }
 
 // Path is the bookkeeping file for a project.
@@ -45,30 +55,59 @@ func Path(root string) string {
 // corrupt file is an error: overwriting it would silently delete the notes it
 // still holds.
 func Load(root string) (*State, error) {
-	s := &State{Version: Version}
-	raw, err := os.ReadFile(Path(root))
+	path := Path(root)
+	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return s, nil
+		return &State{Version: Version, Files: map[string]transcripts.Stamp{}}, nil
 	}
 	if err != nil {
-		return s, err
+		return &State{Version: Version}, err
 	}
+	var header struct {
+		Version int `json:"version"`
+	}
+	_ = json.Unmarshal(raw, &header) // an unversioned file is schema 0
+	if header.Version > Version {
+		return &State{Version: Version}, fmt.Errorf(
+			"%s was written by a newer Lore (schema %d, this build reads %d); upgrade Lore or move the file aside",
+			path, header.Version, Version)
+	}
+	s := &State{}
 	if err := json.Unmarshal(raw, s); err != nil {
-		return s, fmt.Errorf("%s is unreadable (%v); leaving it untouched", Path(root), err)
+		return s, fmt.Errorf("%s is unreadable (%v); leaving it untouched", path, err)
 	}
-	if s.Files == nil {
-		s.Files = map[string]transcripts.Stamp{}
-	}
+	s.migrate(header.Version)
+	s.needsBackup = header.Version < Version
 	s.Version = Version
 	return s, nil
 }
 
-// Save writes the state atomically.
+// migrate brings an older schema forward. Schema 0 is a file written before the
+// version field existed; its keys are the same, so only the defaults are needed.
+func (s *State) migrate(from int) {
+	if s.Files == nil {
+		s.Files = map[string]transcripts.Stamp{}
+	}
+	switch {
+	case from < 1:
+		// Nothing to convert: version 0 had the same field names.
+	}
+}
+
+// Save writes the state atomically, keeping one backup of a file it migrated.
 func (s *State) Save(root string) error {
 	s.Version = Version
 	out, err := json.MarshalIndent(s, "", " ")
 	if err != nil {
 		return err
+	}
+	if s.needsBackup {
+		if raw, readErr := os.ReadFile(Path(root)); readErr == nil {
+			if err := fsutil.Write(Path(root)+".bak", raw); err != nil {
+				return err
+			}
+		}
+		s.needsBackup = false
 	}
 	return fsutil.Write(Path(root), append(out, '\n'))
 }

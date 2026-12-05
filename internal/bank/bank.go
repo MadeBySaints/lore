@@ -4,7 +4,6 @@ package bank
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,29 +122,4 @@ func Read(root, name string) (string, error) {
 func Exists(root, name string) bool {
 	info, err := os.Stat(filepath.Join(root, name))
 	return err == nil && !info.IsDir()
-}
-
-// Prompt is the small session-start note. It names the files and says how to
-// use them, and is what hooks inject and AGENTS.md carries for agents without
-// hooks.
-func Prompt(root string) string {
-	return fmt.Sprintf(`Lore keeps this project's memory in these files:
-- %s — decisions and the current state
-- %s — the code map
-- %s — your project instructions
-
-Read the first two before planning; they are kept short. The full session history is in %s, which `+"`lore_search`"+` (given a topic) reads and `+"`lore_context mode=recent`"+` summarises.
-
-Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with `+"`lore remember \"<decision>\" --project \"%s\"`"+`. Lore updates these files itself; do not rewrite the generated sections between the lore markers.`,
-		filepath.Join(root, WikiFile),
-		filepath.Join(root, IndexFile),
-		filepath.Join(root, AgentsFile),
-		JournalPath(root),
-		root)
-}
-
-// AgentBlock is the managed section placed in AGENTS.md. Freebuff and Codex
-// read AGENTS.md at the start of a session, so this is their session prompt.
-func AgentBlock(root string) string {
-	return StartMarker + "\n## Project memory (Lore)\n\n" + Prompt(root) + "\n\n" + EndMarker
 }

@@ -14,6 +14,7 @@ import (
 
 	"lore/internal/bank"
 	"lore/internal/engine"
+	"lore/internal/render"
 	"lore/internal/state"
 )
 
@@ -90,7 +91,7 @@ func handle(root string, req request) (any, *rpcError) {
 			"protocolVersion": protocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "lore", "version": "1.0.0"},
-			"instructions":    bank.Prompt(root),
+			"instructions":    render.Prompt(root),
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -193,7 +194,7 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 
 func context(root, query string) string {
 	var b strings.Builder
-	b.WriteString(bank.Prompt(root))
+	b.WriteString(render.Prompt(root))
 	b.WriteString("\n\n--- wiki.md ---\n")
 	b.WriteString(trimmed(filepath.Join(root, bank.WikiFile), 14000))
 	b.WriteString("\n\n--- index.md ---\n")

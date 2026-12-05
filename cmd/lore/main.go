@@ -17,6 +17,7 @@ import (
 	"lore/internal/engine"
 	"lore/internal/mcp"
 	"lore/internal/proc"
+	"lore/internal/render"
 	"lore/internal/server"
 	"lore/internal/tray"
 )
@@ -68,7 +69,7 @@ func usage() {
 	fmt.Print(`Lore keeps a project's memory in three files it maintains itself:
 
   AGENTS.md  project instructions plus the session prompt
-  wiki.md    decisions, notes and session digests
+  wiki.md    decisions and the last few sessions
   index.md   code map, entry points and recent sessions
 
 Usage:
@@ -198,7 +199,7 @@ func cmdPrompt(args []string) {
 	fs := flag.NewFlagSet("prompt", flag.ExitOnError)
 	project := fs.String("project", "", "project folder")
 	fs.Parse(args)
-	fmt.Println(bank.Prompt(projectRoot(*project)))
+	fmt.Println(render.Prompt(projectRoot(*project)))
 }
 
 // splitRememberArgs accepts --project and --json anywhere, so both

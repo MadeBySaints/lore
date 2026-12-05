@@ -68,15 +68,15 @@ var languageByExt = map[string]string{
 	".cs": "C#", ".rs": "Rust", ".py": "Python", ".js": "JavaScript", ".mjs": "JavaScript",
 	".cjs": "JavaScript", ".ts": "TypeScript", ".tsx": "TypeScript", ".jsx": "JavaScript",
 	".java": "Java", ".kt": "Kotlin", ".swift": "Swift", ".rb": "Ruby", ".php": "PHP",
-	".sh": "Shell", ".ps1": "PowerShell", ".qml": "QML", ".sql": "SQL", ".html": "HTML",
+	".sh": "Shell", ".ps1": "PowerShell", ".sql": "SQL", ".html": "HTML",
 	".css": "CSS", ".scss": "CSS", ".md": "Markdown", ".json": "JSON", ".yml": "YAML",
 	".yaml": "YAML", ".toml": "TOML",
 }
 
 var entryCandidates = []string{
 	"README.md", "AGENTS.md", "go.mod", "package.json", "Cargo.toml", "pyproject.toml",
-	"CMakeLists.txt", "lore.pro", "Makefile", "Dockerfile", "index.html",
-	"cmd/lore/main.go", "src/main.cpp", "src/main.go", "src/Main.qml", "main.go",
+	"CMakeLists.txt", "Makefile", "Dockerfile", "index.html",
+	"cmd/lore/main.go", "src/main.go", "main.go",
 }
 
 // Scan walks the project and returns the index snapshot.

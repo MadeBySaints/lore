@@ -2,8 +2,10 @@
 package server
 
 import (
+	"embed"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -14,15 +16,16 @@ import (
 	"sync"
 	"time"
 
-	_ "embed"
-
 	"lore/internal/bank"
 	"lore/internal/config"
 	"lore/internal/engine"
 )
 
-//go:embed page.html
-var page []byte
+// The dashboard is three files under web/ so the styling, the behaviour and the
+// markup can change without touching Go. They are embedded in the binary.
+//
+//go:embed web
+var webFS embed.FS
 
 // Server holds the attached project and its silent watcher.
 type Server struct {
@@ -149,16 +152,12 @@ func (s *Server) snapshot() statusPayload {
 
 // Handler routes the dashboard and its JSON API.
 func (s *Server) Handler() http.Handler {
+	pages, err := fs.Sub(webFS, "web")
+	if err != nil {
+		panic(err)
+	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(page)
-	})
+	mux.Handle("/", noStore(http.FileServer(http.FS(pages))))
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, s.snapshot())
 	})
@@ -338,6 +337,15 @@ func writeJSON(w http.ResponseWriter, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+// noStore keeps the dashboard and its assets out of the browser cache, so a
+// running window always shows the build it is served by.
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func loopback(next http.Handler) http.Handler {

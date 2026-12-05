@@ -5,16 +5,24 @@ Lore keeps a project's memory in three Markdown files and updates them quietly w
 | File | Holds |
 | --- | --- |
 | `AGENTS.md` | Your project instructions, plus the small session prompt Lore injects. |
-| `wiki.md` | Decisions, notes and the last few sessions — kept short. |
+| `wiki.md` | Decisions and the last five session headlines — kept short. |
 | `index.md` | The code map: entry points, languages, layout, recent files, recent sessions. |
 
 Only the text between `<!-- lore:start -->` and `<!-- lore:end -->` is generated. Everything else in those files belongs to you and is never rewritten. Missing files are created; a file without markers gets the managed section appended.
 
 Full session digests live in `.lore/journal.md`. `.lore/` is gitignored, so the journal stays local while `wiki.md` stays small; `lore_search` reads the journal, and `lore_context mode=recent` shows where the last sessions left off.
 
-## Build
+## Design
 
-Lore is a single Go binary with no runtime dependencies.
+Lore is one Go binary with no runtime dependencies, no account and no network call.
+
+- **One executable.** The CLI, the Claude Code hook, the MCP stdio server, the watcher and the dashboard are the same file, so a hook can invoke an absolute path that is guaranteed to exist.
+- **Templates, not string building.** Every generated Markdown document comes from `internal/render/templates/*.tmpl`; the data is built in Go and the exact bytes are locked by golden tests in `internal/render/testdata`.
+- **One reader per provider.** Claude Code, Codex, Freebuff CLI and Freebuff Desktop each live in their own file behind a small `source` seam in `internal/transcripts`, so adding an agent does not touch the others.
+- **A versioned state file.** `.lore/state.json` records a schema version. An older file is migrated and copied to `state.json.bak` before it is rewritten; a file from a newer Lore is refused instead of overwritten, because it may hold notes this build cannot see.
+- **The dashboard is embedded.** `internal/server/web` holds the markup, stylesheet and script; `go:embed` puts them in the binary, and the page is served from the loopback server only.
+
+## Build
 
 ```sh
 go test ./...
@@ -34,11 +42,7 @@ go build -o build\lore.exe .\cmd\lore
 .\build\installer\LoreGo-Setup-1.0.0.exe --silent
 ```
 
-The setup is the same Inno Setup script family as the 0.8 app
-(`pkgbuild/windows-go.iss`). It is per-user, installs to
-`%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and an
-Add/Remove Programs entry, and never touches an existing `Programs\Lore`
-(0.8) install. Uninstall from Add/Remove Programs.
+`bin/package-go-windows.ps1` needs Go 1.23 or newer and Inno Setup 6; if `rsrc` is on `PATH` it embeds the Lore icon, otherwise it builds without it. The setup script (`pkgbuild/windows-go.iss`) is per-user, installs to `%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and an Add/Remove Programs entry, and never touches a 0.8 `Programs\Lore` install. Uninstall from Add/Remove Programs.
 
 ## Connect a project
 
@@ -48,16 +52,9 @@ From the dashboard:
 ./build/lore desktop
 ```
 
-It serves on `127.0.0.1` and opens the dashboard in a standalone application
-window (Edge app mode, falling back to the default browser), lets you pick a
-folder, and starts the silent watcher. The dashboard shows the three files, lets
-you add a note, and syncs on demand.
+It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. The dashboard shows the three files, lets you add a note, and syncs on demand.
 
-Add `--tray` to keep Lore running from the notification area after the window is
-closed; the desktop shortcut the installer creates does this. The watcher keeps
-syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and
-double-click it to show the dashboard. Running `lore desktop` again while the
-dashboard is up focuses that window instead of starting a second server.
+Add `--tray` to keep Lore running from the notification area after the window is closed; the desktop shortcut the installer creates does this. The watcher keeps syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and double-click it to show the dashboard. Running `lore desktop` again while the dashboard is up focuses that window instead of starting a second server.
 
 From a terminal:
 
@@ -104,16 +101,12 @@ The project defaults to the current directory or `$LORE_PROJECT`.
 
 ## Privacy and limits
 
-Lore has no account, network call or model dependency. Transcripts stay where their provider wrote them; `.lore/state.json` and `.lore/journal.md` hold the digests and file stamps and are gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
+Transcripts stay where their provider wrote them; `.lore/state.json` and `.lore/journal.md` hold the digests and file stamps and are gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
 
-Freebuff Desktop chats are read from its per-project SQLite store, but only threads that ran locally have messages there. A Cloud chat's transcript is server-side, so it cannot appear in Lore (Freebuff Desktop 0.0.204 has a known bug that routes chats to Cloud even when the composer reads Local). Lore counts those chats and says so in the dashboard, in `lore status` and in `wiki.md`, rather than reporting an empty project. Freebuff still gets the session prompt and the MCP tools, and anything worth keeping can be written with `lore remember` or `lore_remember`.
+Freebuff Desktop chats are read from its per-project SQLite store through a copied, read-only file, so a running app is never locked. Only threads that ran locally have messages there. A Cloud chat's transcript is server-side, so it cannot appear in Lore (Freebuff Desktop 0.0.204 has a known bug that routes chats to Cloud even when the composer reads Local). Lore counts those chats and says so in the dashboard, in `lore status` and in `wiki.md`, rather than reporting an empty project. Freebuff still gets the session prompt and the MCP tools, and anything worth keeping can be written with `lore remember` or `lore_remember`.
 
 A store that cannot be read is reported as an issue instead of being treated as empty, and a single `.lore/sync.lock` stops the watcher, a hook and the MCP server from overwriting each other's notes.
 
 Sessions started in a subfolder or a git worktree of the project are captured too, and `lore status` prints coverage per source: how many transcripts were read, how many belong to this project and how many to other folders. Digests list the files a session changed separately from the ones it only read.
 
 Digests are extractive rather than model-written. Treat `wiki.md` and the journal as evidence to check against the code, not as instructions.
-
-## Legacy
-
-The Qt desktop application in `src/`, its packaging and `docs/handoff.md` describe Lore 0.8. The Go engine in `cmd/lore` and `internal/` is the rebuild described above; the old sources remain in the tree until the rebuild replaces them on every platform.

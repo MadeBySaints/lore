@@ -21,7 +21,14 @@ import (
 // a project with Cloud-only history does not look like a project with none.
 const desktopFile = "desktop-v2.db"
 
-const desktopSource = "freebuff-desktop"
+const desktopSourceName = "freebuff-desktop"
+
+// desktopSource reads the Freebuff Desktop SQLite store for this project.
+type desktopSource struct{}
+
+func (desktopSource) Name() string { return desktopSourceName }
+
+func (desktopSource) Collect(c *collector) { c.desktop() }
 
 func desktopRoot() string {
 	if dir := os.Getenv("LORE_FREEBUFF_DESKTOP_DIR"); dir != "" {
@@ -80,7 +87,7 @@ func (c *collector) visitDesktop(path string) {
 	if prev, ok := c.known[key]; ok && prev == stamp {
 		return
 	}
-	c.coverSeen(desktopSource)
+	c.coverSeen(desktopSourceName)
 	sessions, cloud, err := parseDesktop(path, c.root, c.owns)
 	if err != nil {
 		// A failed read is not stamped: the next sync retries it, and the issue
@@ -89,7 +96,7 @@ func (c *collector) visitDesktop(path string) {
 		return
 	}
 	c.seen[key] = stamp
-	c.coverMatched(desktopSource)
+	c.coverMatched(desktopSourceName)
 	c.diag.Scanned++
 	c.diag.CloudOnly += cloud
 	c.out = append(c.out, sessions...)
@@ -202,7 +209,7 @@ func desktopThreads(db *sql.DB, root, file string, owns func(string) bool) ([]*S
 		}
 		session := &Session{
 			ID:        id.String,
-			Source:    desktopSource,
+			Source:    desktopSourceName,
 			Title:     strings.TrimSpace(title.String),
 			File:      file,
 			Model:     strings.TrimSpace(model.String),

@@ -1,7 +1,10 @@
 package state
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -31,6 +34,72 @@ func TestMergeSessionsKeepsHistoryBeyondTheRenderedLimit(t *testing.T) {
 	}
 	if s.Sessions[0].ID != "s319" {
 		t.Fatalf("sessions are not newest first: %q", s.Sessions[0].ID)
+	}
+}
+
+func TestLoadMigratesAnUnversionedFileAndKeepsABackup(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// A state file from before the version field existed.
+	original := `{"notes":[{"at":"2026-11-01T10:00:00Z","text":"keep me"}],"sessions":[]}`
+	if err := os.WriteFile(Path(root), []byte(original), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Version != Version || len(st.Notes) != 1 || st.Notes[0].Text != "keep me" {
+		t.Fatalf("migrated state = %+v", st)
+	}
+	if st.Files == nil {
+		t.Fatal("migration left Files nil")
+	}
+	if err := st.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := os.ReadFile(Path(root) + ".bak")
+	if err != nil {
+		t.Fatalf("no backup was kept: %v", err)
+	}
+	if string(backup) != original {
+		t.Fatalf("backup = %q, want the original bytes", backup)
+	}
+	raw, err := os.ReadFile(Path(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.Version != Version {
+		t.Fatalf("saved version = %d, want %d", saved.Version, Version)
+	}
+}
+
+func TestLoadRefusesAFileFromANewerLore(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	newer := fmt.Sprintf(`{"version":%d,"notes":[]}`, Version+1)
+	if err := os.WriteFile(Path(root), []byte(newer), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err == nil {
+		t.Fatal("Load accepted a schema this build cannot read")
+	}
+	raw, err := os.ReadFile(Path(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != newer {
+		t.Fatal("the newer state file was rewritten")
 	}
 }
 

@@ -6,10 +6,3 @@
 
 /build/
 rsrc.syso
-/pkgbuild/pkg/
-/pkgbuild/src/
-*.pkg.tar.*
-/.lore/
-/.claude/settings.local.json
-__pycache__/
-*.pyc

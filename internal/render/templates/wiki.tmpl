@@ -1,0 +1,15 @@
+{{define "wiki"}}{{.Start}}
+_Lore maintains this section. Anything outside the lore markers is left alone._
+
+## Decisions and notes
+
+{{.Notes}}
+
+## Recent sessions
+
+{{.Sessions}}
+{{if .Cloud}}
+{{.Cloud}}
+{{end}}
+_{{.Totals}}_
+{{.End}}{{end}}

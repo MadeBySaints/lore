@@ -1,0 +1,25 @@
+# Lore journal
+
+_Every captured session digest for demo, newest first. This file is local to the project and is not committed; `wiki.md` keeps the curated state._
+
+## 5 Dec 2026 08:30 · claude-code · Cap the wiki and add a journal
+
+- Asked: Keep wiki.md short / Move the digests to a journal
+- Result: Split the renderer out and capped the wiki at five headlines.
+- Model: opus
+- Changed: `internal/render/render.go`, `internal/engine/engine.go`
+- Read: `internal/state/state.go`
+- Landed in: `45d1408`
+- Source: `s3.jsonl` · 42 records
+
+## 4 Dec 2026 09:30 · codex · Delete the Qt tree
+
+- Asked: Remove the legacy build
+- Result: Removed src and the qmake project.
+- Changed: `README.md` (+3 more)
+
+## 2 Dec 2026 09:30 · freebuff-desktop · Wire the dashboard
+
+- Result: Served the loopback dashboard from an embedded file system.
+
+_3 sessions_

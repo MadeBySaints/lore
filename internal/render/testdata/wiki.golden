@@ -1,0 +1,18 @@
+<!-- lore:start -->
+_Lore maintains this section. Anything outside the lore markers is left alone._
+
+## Decisions and notes
+
+- **1 Dec 2026** — The journal is local; `wiki.md` is committed.
+- **2 Nov 2026** — Hooks are merged, never replaced.
+
+## Recent sessions
+
+- 5 Dec 2026 08:30 · claude-code · Cap the wiki and add a journal · `45d1408`
+- 4 Dec 2026 09:30 · codex · Delete the Qt tree
+- 2 Dec 2026 09:30 · freebuff-desktop · Wire the dashboard
+
+_2 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
+
+_3 sessions · 2 notes · full digests in `.lore/journal.md`_
+<!-- lore:end -->
