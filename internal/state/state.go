@@ -172,7 +172,10 @@ func (s *State) MergeSessions(in []transcripts.Session) {
 			continue
 		}
 		old := s.Sessions[i]
-		if fresh.Records < old.Records && !fresh.Ended.After(old.Ended) {
+		// A later read can be a shorter transcript (a provider compaction or
+		// a rewritten file). Keep the richer digest: its transcript stamp is
+		// already advanced, so the dropped records cannot be recovered.
+		if fresh.Records < old.Records {
 			continue
 		}
 		if !old.Started.IsZero() && (fresh.Started.IsZero() || old.Started.Before(fresh.Started)) {

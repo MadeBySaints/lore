@@ -133,6 +133,58 @@ func TestSyncDoesNotTreatCRLFAsAnExternalEdit(t *testing.T) {
 	}
 }
 
+func TestDoctorReportsMissingInstructionTargets(t *testing.T) {
+	root := demoProject(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(root, exe); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Doctor(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, check := range report.Checks {
+		if check.Name == "instruction targets" && check.Status == "warn" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("a missing target was not reported: %+v", report.Checks)
+	}
+	if _, err := Doctor(root, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err != nil {
+		t.Fatalf("doctor --fix did not restore the target: %v", err)
+	}
+}
+
+func TestMarkerTextInANoteDoesNotCorruptTheWiki(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	note := "A note may quote " + bank.EndMarker + " without ending the block."
+	if _, _, err := Remember(root, note, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Sync(root, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	text := read(t, filepath.Join(root, bank.WikiFile))
+	if strings.Count(text, bank.StartMarker) != 1 || strings.Count(text, bank.EndMarker) != 1 {
+		t.Fatalf("a note marker changed the managed block:\n%s", text)
+	}
+	if !strings.Contains(text, "&lt;!-- lore:end --&gt;") {
+		t.Fatalf("the note marker was not escaped:\n%s", text)
+	}
+}
+
 func TestAnnotateBackfillsCommitSubjects(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")

@@ -59,6 +59,19 @@ func TestMergeKeepsTheSameIDFromTwoProviders(t *testing.T) {
 	}
 }
 
+func TestMergeKeepsTheRicherDigest(t *testing.T) {
+	base := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	s := &State{Version: Version, Sessions: []transcripts.Session{{
+		ID: "s1", Source: "codex", Asked: []string{"first", "second"}, Records: 10, Ended: base,
+	}}}
+	s.MergeSessions([]transcripts.Session{{
+		ID: "s1", Source: "codex", Asked: []string{"truncated"}, Records: 1, Ended: base.Add(time.Hour),
+	}})
+	if len(s.Sessions) != 1 || len(s.Sessions[0].Asked) != 2 || s.Sessions[0].Records != 10 {
+		t.Fatalf("a weaker re-read replaced the richer digest: %+v", s.Sessions)
+	}
+}
+
 func TestMergePreservesCommitMetadataOnReRead(t *testing.T) {
 	base := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 	s := &State{Version: Version, Sessions: []transcripts.Session{{

@@ -97,12 +97,13 @@ func SetBlock(path, block string) (bool, error) {
 	}
 	text := string(raw)
 	var next string
-	if start := strings.Index(text, StartMarker); start >= 0 {
-		if end := strings.Index(text[start:], EndMarker); end >= 0 {
-			next = text[:start] + block + text[start+end+len(EndMarker):]
-		} else {
-			next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
-		}
+	if start, end, ok := blockBounds(text); ok {
+		next = text[:start] + block + text[end:]
+	} else if start := strings.Index(text, StartMarker); start >= 0 {
+		// A start marker without a matching end marker is a malformed managed
+		// block. Appending another copy would make the corruption worse, so
+		// leave the file alone and let doctor report it.
+		return false, errors.New("managed block has a start marker but no end marker")
 	} else if strings.TrimSpace(text) == "" {
 		next = block + "\n"
 	} else {
@@ -116,15 +117,42 @@ func SetBlock(path, block string) (bool, error) {
 
 // ExtractBlock returns the text between the lore markers, markers included.
 func ExtractBlock(text string) (string, bool) {
-	start := strings.Index(text, StartMarker)
-	if start < 0 {
+	start, end, ok := blockBounds(text)
+	if !ok {
 		return "", false
 	}
-	end := strings.Index(text[start:], EndMarker)
-	if end < 0 {
-		return "", false
+	return text[start:end], true
+}
+
+// blockBounds finds the marker lines, never a marker-looking substring inside
+// ordinary prose. A note can quote the marker without changing where the
+// managed block starts or ends.
+func blockBounds(text string) (start, end int, ok bool) {
+	start = -1
+	for offset := 0; offset < len(text); {
+		lineEnd := strings.IndexByte(text[offset:], '\n')
+		if lineEnd < 0 {
+			lineEnd = len(text) - offset
+		} else {
+			lineEnd++
+		}
+		line := strings.TrimRight(text[offset:offset+lineEnd], "\r\n")
+		switch {
+		case start < 0 && strings.TrimSpace(line) == StartMarker:
+			start = offset
+		case start >= 0 && strings.TrimSpace(line) == EndMarker:
+			return start, offset + len(line), true
+		}
+		offset += lineEnd
 	}
-	return text[start : start+end+len(EndMarker)], true
+	return 0, 0, false
+}
+
+// EscapeMarkers keeps dynamic text from being mistaken for a managed marker
+// when it is written into wiki.md, index.md or a session-start block.
+func EscapeMarkers(text string) string {
+	text = strings.ReplaceAll(text, StartMarker, "&lt;!-- lore:start --&gt;")
+	return strings.ReplaceAll(text, EndMarker, "&lt;!-- lore:end --&gt;")
 }
 
 // Hash identifies a managed block, so an edit made outside Lore can be detected

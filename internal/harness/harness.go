@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"lore/internal/bank"
 	"lore/internal/fsutil"
@@ -203,6 +204,8 @@ var instructionTargets = []struct {
 func InstallInstructionTargets(root, body string) ([]string, error) {
 	var changed []string
 	body = "<!-- lore:start -->\n" + strings.TrimSpace(body) + "\n<!-- lore:end -->"
+	hashes := instructionBlockHashes(root)
+	hashesChanged := false
 	for _, target := range instructionTargets {
 		path := filepath.Join(root, filepath.FromSlash(target.Rel))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -215,6 +218,13 @@ func InstallInstructionTargets(root, body string) ([]string, error) {
 				}
 			}
 		}
+		if raw, err := os.ReadFile(path); err == nil {
+			if oldBlock, ok := bank.ExtractBlock(string(raw)); ok && hashes[target.Rel] != "" && hashes[target.Rel] != bank.Hash(oldBlock) {
+				if err := preserveBlock(root, target.Rel, oldBlock); err != nil {
+					return changed, err
+				}
+			}
+		}
 		didChange, err := bank.SetBlock(path, body)
 		if err != nil {
 			return changed, err
@@ -222,8 +232,65 @@ func InstallInstructionTargets(root, body string) ([]string, error) {
 		if didChange {
 			changed = append(changed, target.Rel)
 		}
+		if hashes[target.Rel] != bank.Hash(body) {
+			hashes[target.Rel] = bank.Hash(body)
+			hashesChanged = true
+		}
+	}
+	if hashesChanged {
+		if err := writeInstructionBlockHashes(root, hashes); err != nil {
+			return changed, err
+		}
 	}
 	return changed, nil
+}
+
+// MissingInstructionTargets names targets without a managed block. Doctor
+// reports them without silently recreating them.
+func MissingInstructionTargets(root string) []string {
+	var missing []string
+	for _, target := range instructionTargets {
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(target.Rel)))
+		if err != nil {
+			missing = append(missing, target.Rel)
+			continue
+		}
+		if _, ok := bank.ExtractBlock(string(raw)); !ok {
+			missing = append(missing, target.Rel)
+		}
+	}
+	return missing
+}
+
+func instructionHashPath(root string) string {
+	return filepath.Join(root, ".lore", "instruction-blocks.json")
+}
+
+func instructionBlockHashes(root string) map[string]string {
+	hashes := map[string]string{}
+	raw, err := os.ReadFile(instructionHashPath(root))
+	if err == nil {
+		_ = json.Unmarshal(raw, &hashes)
+	}
+	return hashes
+}
+
+func writeInstructionBlockHashes(root string, hashes map[string]string) error {
+	raw, err := json.MarshalIndent(hashes, "", "  ")
+	if err != nil {
+		return err
+	}
+	return fsutil.Write(instructionHashPath(root), append(raw, '\n'))
+}
+
+func preserveBlock(root, rel, block string) error {
+	dir := filepath.Join(root, ".lore", "conflicts")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	safe := strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(rel)
+	name := fmt.Sprintf("%s.%s.md", safe, time.Now().Format("20060102-150405.000000000"))
+	return fsutil.WriteString(filepath.Join(dir, name), strings.TrimSpace(block)+"\n")
 }
 
 // ClaudeHookInfo returns how many lifecycle events have a Lore handler and the
@@ -249,9 +316,11 @@ func ClaudeHookInfo(root string) (events int, commands []string) {
 				if !isLoreHandler(handler) {
 					continue
 				}
-				found = true
+				// A handler without a command cannot run. Counting it as
+				// installed would hide a broken integration.
 				if handlerMap, ok := handler.(map[string]any); ok {
 					if command, _ := handlerMap["command"].(string); command != "" {
+						found = true
 						commands = append(commands, command)
 					}
 				}

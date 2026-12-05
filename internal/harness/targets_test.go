@@ -30,6 +30,49 @@ func TestHookExecutableMustExist(t *testing.T) {
 	}
 }
 
+func TestInstructionTargetConflictIsPreserved(t *testing.T) {
+	root := t.TempDir()
+	if _, err := InstallInstructionTargets(root, "first prompt"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "CLAUDE.md")
+	text := read(t, path)
+	text = strings.Replace(text, "first prompt", "my hand edit", 1)
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallInstructionTargets(root, "second prompt"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(t, path), "second prompt") {
+		t.Fatal("the new prompt was not installed")
+	}
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "CLAUDE.md.*.md"))
+	if len(conflicts) != 1 {
+		t.Fatalf("conflicts = %v", conflicts)
+	}
+	if !strings.Contains(read(t, conflicts[0]), "my hand edit") {
+		t.Fatal("the hand-edited block was not preserved")
+	}
+}
+
+func TestHookWithoutCommandIsNotInstalled(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, ".claude", "settings.local.json")
+	if err := os.WriteFile(path, []byte(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","statusMessage":"Lore memory","args":["hook","--project","/x","--event","SessionStart"]}]}]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if ClaudeInstalled(root) {
+		t.Fatal("a commandless hook was reported as installed")
+	}
+	if events, commands := ClaudeHookInfo(root); events != 0 || len(commands) != 0 {
+		t.Fatalf("hook info = %d events, %v commands", events, commands)
+	}
+}
+
 func TestInstructionTargetsAreManagedAndPreserveUserText(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "CLAUDE.md")
@@ -68,4 +111,13 @@ func TestInstructionTargetsAreManagedAndPreserveUserText(t *testing.T) {
 	if len(again) != 0 {
 		t.Fatalf("a second install changed %v", again)
 	}
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
 }

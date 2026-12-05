@@ -80,6 +80,12 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		}
 	}
 
+	if missing := harness.MissingInstructionTargets(root); len(missing) == 0 {
+		check("instruction targets", "ok", "CLAUDE.md, GEMINI.md, Copilot and Cursor blocks present")
+	} else {
+		check("instruction targets", "warn", "missing: "+strings.Join(missing, ", ")+"; run `lore doctor --fix`")
+	}
+
 	for _, name := range bank.Files {
 		raw, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
