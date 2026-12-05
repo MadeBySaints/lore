@@ -144,25 +144,25 @@ func TestMergeHonorsForgetAndHandoffOrder(t *testing.T) {
 func TestMergeNeverEvictsTargetHandoffsAtTheCap(t *testing.T) {
 	now := time.Date(2026, 12, 5, 13, 0, 0, 0, time.UTC)
 	target := &state.State{}
-	for i := 0; i < handoffLimit; i++ {
+	for i := 0; i < state.HandoffLimit; i++ {
 		target.Handoffs = append(target.Handoffs, state.Handoff{
-			At:      now.Add(-time.Duration(handoffLimit-i) * time.Minute),
+			At:      now.Add(-time.Duration(state.HandoffLimit-i) * time.Minute),
 			Summary: "target " + string(rune('A'+i)),
 		})
 	}
 	in := Archive{}
-	for i := 0; i < handoffLimit; i++ {
+	for i := 0; i < state.HandoffLimit; i++ {
 		in.Handoffs = append(in.Handoffs, state.Handoff{
 			At:      now.Add(time.Duration(i) * time.Minute),
 			Summary: "archive " + string(rune('A'+i)),
 		})
 	}
 	counts := Merge(target, in, now)
-	if counts.HandoffsAdded != 0 || counts.HandoffsSkipped != handoffLimit {
+	if counts.HandoffsAdded != 0 || counts.HandoffsSkipped != state.HandoffLimit {
 		t.Fatalf("full target counts = %+v", counts)
 	}
-	if len(target.Handoffs) != handoffLimit {
-		t.Fatalf("target handoffs = %d, want %d", len(target.Handoffs), handoffLimit)
+	if len(target.Handoffs) != state.HandoffLimit {
+		t.Fatalf("target handoffs = %d, want %d", len(target.Handoffs), state.HandoffLimit)
 	}
 	for i, h := range target.Handoffs {
 		want := "target " + string(rune('A'+i))

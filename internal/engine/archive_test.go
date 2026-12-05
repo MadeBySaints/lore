@@ -47,7 +47,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !exported.Exported || exported.Notes != 1 || exported.Handoffs != 1 || exported.Sessions != 1 {
+	if exported.Notes != 1 || exported.Handoffs != 1 || exported.Sessions != 1 {
 		t.Fatalf("export = %+v", exported)
 	}
 	if len(exported.Data) == 0 {

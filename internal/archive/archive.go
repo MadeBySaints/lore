@@ -23,8 +23,6 @@ const (
 	Format = "lore-memory"
 	// Version is the archive schema this build writes and reads.
 	Version = 1
-
-	handoffLimit = 50
 )
 
 // Archive is a portable snapshot of the memory that is not tied to transcript
@@ -69,12 +67,12 @@ func New(project string, st *state.State, now time.Time) Archive {
 		return out
 	}
 	for _, note := range st.Notes {
-		if clean := cleanNote(note); clean.Text != "" {
+		if clean := state.CleanNote(note); clean.Text != "" {
 			out.Notes = append(out.Notes, clean)
 		}
 	}
 	for _, h := range st.Handoffs {
-		if clean := cleanHandoff(h); clean.Summary != "" {
+		if clean := state.CleanHandoff(h); clean.Summary != "" {
 			out.Handoffs = append(out.Handoffs, clean)
 		}
 	}
@@ -117,9 +115,9 @@ func Decode(raw []byte) (Archive, error) {
 }
 
 // Merge folds an archive into state without removing anything. Notes and
-// handoffs are deduplicated; a session digest is replaced only when the archive
-// copy saw at least as many transcript records as the target copy. A target
-// forget tombstone always wins. The caller owns the file lock and Save.
+// handoffs are deduplicated; a target handoff history is never evicted; a
+// matching session digest is augmented and never weakened. A target forget
+// tombstone always wins. The caller owns the file lock and Save.
 func Merge(st *state.State, in Archive, now time.Time) Counts {
 	var counts Counts
 	if st == nil {
@@ -132,7 +130,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 	}
 	addedNotes := false
 	for _, raw := range in.Notes {
-		note := cleanNote(raw)
+		note := state.CleanNote(raw)
 		if note.At.IsZero() {
 			note.At = now
 		}
@@ -216,7 +214,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 	}
 	var candidates []state.Handoff
 	for _, raw := range in.Handoffs {
-		h := cleanHandoff(raw)
+		h := state.CleanHandoff(raw)
 		if h.At.IsZero() {
 			h.At = now
 		}
@@ -234,7 +232,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 	sort.SliceStable(candidates, func(i, j int) bool {
 		return candidates[i].At.After(candidates[j].At)
 	})
-	capacity := handoffLimit - len(st.Handoffs)
+	capacity := state.HandoffLimit - len(st.Handoffs)
 	if capacity < 0 {
 		capacity = 0
 	}
@@ -366,22 +364,6 @@ func handoffKey(h state.Handoff) string {
 	return h.At.UTC().Format(time.RFC3339Nano) + "\x00" + strings.ToLower(strings.TrimSpace(h.Summary))
 }
 
-func cleanNote(note state.Note) state.Note {
-	return state.Note{At: note.At, Text: cleanText(strings.Join(strings.Fields(note.Text), " "), 600)}
-}
-
-func cleanHandoff(h state.Handoff) state.Handoff {
-	return state.Handoff{
-		At:      h.At,
-		Source:  cleanText(strings.TrimSpace(h.Source), 60),
-		Author:  cleanText(strings.TrimSpace(h.Author), 60),
-		Summary: cleanText(strings.Join(strings.Fields(h.Summary), " "), 400),
-		Next:    cleanList(h.Next, 5, 220),
-		Avoid:   cleanList(h.Avoid, 5, 220),
-		Open:    cleanList(h.Open, 5, 220),
-	}
-}
-
 // cleanSession keeps the digest but drops the local provider path. Every free
 // text field is redacted again so an archive written by an older build, or by
 // hand, cannot carry a credential into a new project.
@@ -410,21 +392,6 @@ func cleanSession(session transcripts.Session) transcripts.Session {
 	clean.CommitSubject = cleanText(session.CommitSubject, 200)
 	clean.Records = max(clean.Records, 0)
 	return clean
-}
-
-func cleanList(values []string, maxItems, maxChars int) []string {
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		value = cleanText(strings.Join(strings.Fields(value), " "), maxChars)
-		if value == "" {
-			continue
-		}
-		out = append(out, value)
-		if len(out) == maxItems {
-			break
-		}
-	}
-	return out
 }
 
 func cleanValues(values []string, maxItems, maxChars int) []string {

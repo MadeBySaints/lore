@@ -44,10 +44,21 @@ changing anything.
 
 To recover a corrupt or accidentally replaced state:
 
+Stop the dashboard or app first, then preserve the bad file. On macOS/Linux or
+Git Bash:
+
 ```sh
-# Stop the dashboard/app first, then preserve the bad file.
 mv .lore/state.json .lore/state.json.broken
 cp .lore/state.json.bak .lore/state.json   # if a backup exists
+lore doctor
+lore sync
+```
+
+On Windows PowerShell:
+
+```powershell
+Move-Item .lore/state.json .lore/state.json.broken
+Copy-Item .lore/state.json.bak .lore/state.json   # if a backup exists
 lore doctor
 lore sync
 ```
@@ -60,6 +71,8 @@ purpose:
 mv .lore/state.json .lore/state.json.broken
 lore sync
 ```
+
+PowerShell: `Move-Item .lore/state.json .lore/state.json.broken; lore sync`.
 
 Then re-add the important notes and the latest handoff from the committed
 `wiki.md`. Do not copy a `state.json` from another project: its transcript

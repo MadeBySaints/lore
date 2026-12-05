@@ -238,6 +238,25 @@ try {
   }
 
   Step 'lore export and lore import'
+  # Add a digest directly to the test state so the installed binary exercises
+  # the session path, not only notes and handoffs. This is a throwaway project.
+  $statePath = Join-Path $project '.lore/state.json'
+  $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+  $session = [pscustomobject]@{
+    id = 'installed-archive-session'
+    source = 'codex'
+    file = ''
+    started = (Get-Date).ToUniversalTime().AddMinutes(-5).ToString('o')
+    ended = (Get-Date).ToUniversalTime().ToString('o')
+    title = 'Installed archive session sentinel'
+    asked = @('Check the digest merge')
+    did = 'The installed CLI preserved a session digest'
+    files = @('internal/session.go')
+    records = 4
+  }
+  $state.sessions = @($state.sessions | Where-Object { $_ }) + $session
+  $stateJson = $state | ConvertTo-Json -Depth 20
+  [System.IO.File]::WriteAllText($statePath, $stateJson, (New-Object System.Text.UTF8Encoding($false)))
   $archive = Join-Path $temp 'memory-archive.json'
   $archiveTarget = Join-Path $temp 'archive target'
   New-Item -ItemType Directory -Force $archiveTarget | Out-Null
@@ -250,6 +269,10 @@ try {
   $archiveWiki = Get-Content -LiteralPath (Join-Path $archiveTarget 'wiki.md') -Raw
   if ($archiveWiki -notmatch 'Installed CLI end-to-end sentinel' -or $archiveWiki -notmatch 'Installed CLI search sentinel') {
     throw 'Import did not render the exported handoff and note in the target project'
+  }
+  $archiveSearch = Invoke-Lore @('search', '--project', $archiveTarget, '--json', 'Installed archive session sentinel') | ConvertFrom-Json
+  if ($archiveSearch.text -notmatch 'The installed CLI preserved a session digest') {
+    throw 'Import did not carry the session digest into the target project'
   }
 
   Step 'lore sync --json settles the documents'

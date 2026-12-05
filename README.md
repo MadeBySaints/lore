@@ -97,7 +97,7 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION]` | Record where this session stopped; the next session sees it first. |
 | `lore forget --note "text"` or `lore forget --session ID --source NAME` | Remove a note or tombstone a session. |
 | `lore export [--project DIR] [--output FILE]` | Write a redacted archive of notes, handoffs and session digests (`-` writes to stdout). |
-| `lore import [--project DIR] FILE` | Merge a portable archive additively; never deletes or weakens a digest. |
+| `lore import [--project DIR] FILE [--json]` | Merge an archive additively (`FILE` or `-`); never deletes or weakens a target digest. |
 | `lore context [--recent] [--query Q] [--max-bytes N]` | Print the prioritized memory, with a context budget. |
 | `lore search "terms" [--limit N]` | Rank session, note and memory-file matches; supports `source:`, `file:` and `after:`. |
 | `lore doctor [--fix]` | Check memory markers, state, integrations, stores and secrets; `--fix` repairs Lore's integrations. |

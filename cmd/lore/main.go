@@ -97,7 +97,7 @@ Usage:
   lore handoff --summary "..."          record where this session stopped
   lore forget --note "..."              remove a note (or --session ID --source NAME)
   lore export [--project DIR] [--output FILE|-]  write a portable memory archive
-  lore import [--project DIR] FILE      merge a memory archive into this project
+  lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
   lore context [--recent] [--query Q]   print the prioritized memory
   lore search "terms" [--limit N]       rank session, note and file matches
   lore doctor [--fix]                   check (and repair) the integrations

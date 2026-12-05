@@ -23,6 +23,11 @@ import (
 // bumping it and adding the conversion to migrate.
 const Version = 2
 
+// HandoffLimit is the number of briefings kept in state. The limit belongs to
+// state, not to an individual writer, so imports and normal handoffs cannot
+// disagree about when history is full.
+const HandoffLimit = 50
+
 // Note is something the user or an agent asked Lore to keep.
 type Note struct {
 	At   time.Time `json:"at"`
@@ -210,21 +215,28 @@ func (s *State) AddNote(text string, at time.Time) bool {
 // preserved. The text is cleaned the same way, and an empty or duplicate note is
 // still rejected.
 func (s *State) AddNoteAt(note Note) bool {
-	text := transcripts.Redact(strings.Join(strings.Fields(note.Text), " "))
-	if text == "" {
+	note = CleanNote(note)
+	if note.Text == "" {
 		return false
 	}
+	for _, n := range s.Notes {
+		if strings.EqualFold(n.Text, note.Text) {
+			return false
+		}
+	}
+	s.Notes = append(s.Notes, note)
+	return true
+}
+
+// CleanNote normalizes note text for state and for the portable archive. Keeping
+// one normalizer avoids the exported copy and the stored copy drifting apart.
+func CleanNote(note Note) Note {
+	text := transcripts.Redact(strings.Join(strings.Fields(note.Text), " "))
 	// Clip by runes, not bytes, so a multi-byte character is never split.
 	if runes := []rune(text); len(runes) > 600 {
 		text = strings.TrimSpace(string(runes[:597])) + "..."
 	}
-	for _, n := range s.Notes {
-		if strings.EqualFold(n.Text, text) {
-			return false
-		}
-	}
-	s.Notes = append(s.Notes, Note{At: note.At, Text: text})
-	return true
+	return Note{At: note.At, Text: text}
 }
 
 // SearchSessions returns sessions whose digest mentions needle, newest first.
@@ -288,20 +300,27 @@ func (s *State) AddHandoff(h Handoff, at time.Time) bool {
 	if h.At.IsZero() {
 		h.At = at
 	}
+	h = CleanHandoff(h)
+	if h.Summary == "" {
+		return false
+	}
+	s.Handoffs = append(s.Handoffs, h)
+	if len(s.Handoffs) > HandoffLimit {
+		s.Handoffs = s.Handoffs[len(s.Handoffs)-HandoffLimit:]
+	}
+	return true
+}
+
+// CleanHandoff normalizes a briefing without adding it to state. Archives use
+// the same caps as a live handoff so a round trip cannot grow or weaken fields.
+func CleanHandoff(h Handoff) Handoff {
 	h.Source = clipText(transcripts.Redact(strings.TrimSpace(h.Source)), 60)
 	h.Author = clipText(transcripts.Redact(strings.TrimSpace(h.Author)), 60)
 	h.Summary = clipText(transcripts.Redact(strings.Join(strings.Fields(h.Summary), " ")), 400)
 	h.Next = cleanList(h.Next, 5, 220)
 	h.Avoid = cleanList(h.Avoid, 5, 220)
 	h.Open = cleanList(h.Open, 5, 220)
-	if h.Summary == "" {
-		return false
-	}
-	s.Handoffs = append(s.Handoffs, h)
-	if len(s.Handoffs) > 50 {
-		s.Handoffs = s.Handoffs[len(s.Handoffs)-50:]
-	}
-	return true
+	return h
 }
 
 // LatestHandoff returns the newest handoff, or nil when none was recorded.

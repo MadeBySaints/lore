@@ -52,8 +52,6 @@ type ExportResult struct {
 	Notes    int    `json:"notes"`
 	Handoffs int    `json:"handoffs"`
 	Sessions int    `json:"sessions"`
-	Bytes    int    `json:"bytes"`
-	Exported bool   `json:"exported"`
 	Data     []byte `json:"-"`
 }
 
@@ -86,8 +84,6 @@ func Export(root string, now time.Time) (ExportResult, error) {
 		Notes:    len(a.Notes),
 		Handoffs: len(a.Handoffs),
 		Sessions: len(a.Sessions),
-		Bytes:    len(data),
-		Exported: true,
 		Data:     data,
 	}, nil
 }
