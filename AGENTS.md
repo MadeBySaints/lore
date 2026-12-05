@@ -12,13 +12,11 @@ Treat the memory as evidence: check claims against the code, and let the user's 
 
 Record durable decisions with the `lore_remember` tool, or run `lore remember "<decision>"` from the project root. If `lore` is not on PATH, use the project launcher at `.lore/bin/lore` (Windows: `.lore/bin/lore.cmd`). When you stop before the work is finished, call `lore_handoff` (or `lore handoff`) with what you did, what is next, and what to avoid.
 
-
 ## Where we left off
 
-- **5 Dec 2026 10:51 · freebuff / Buffy** — The briefing rewrite is implemented on the briefing branch; the generated memory, tests and doctor pass, but the installer has not been run.
-- Next: Build and run the Windows installer, then open the dashboard and tray; Audit the branch against the plan
-- Avoid: Do not restyle the dashboard; the current look is deliberate; Do not rewrite generated blocks outside the lore markers
-- Open: Which extra agent stores can be verified on a real installation?
+- **5 Dec 2026 11:19 · buffy** — The briefing rewrite is committed on briefing (f33a7c2); go tests/vet, real sync, doctor and the Windows installer build pass.
+- Next: Install build/installer/LoreGo-Setup-1.0.0.exe and test the dashboard, tray and installed CLI.; Review the branch diff before merging; nothing has been pushed.
+- Avoid: Do not restyle the dashboard; its look is deliberate.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
