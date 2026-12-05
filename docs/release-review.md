@@ -53,10 +53,13 @@ below are now on `main`.
 
 ## Verification
 
-- `gofmt -l cmd internal`: clean.
+- `gofmt`: clean on the committed LF Go blobs; the Windows checkout uses CRLF,
+  so a worktree `gofmt -l` is not meaningful.
 - `go vet ./...`: passes.
 - `go test -count=1 ./...`: passes.
-- GitHub Actions CI on Ubuntu, macOS and Windows: passes for the release commit.
+- GitHub Actions CI on Ubuntu, macOS and Windows: passed for the 1.0.0 release
+  source (`acf9d6e`). The 1.0.1 patch is local and version-only, so it has no
+  new CI run.
 - `node --check internal/server/web/app.js`: passes.
 - `git diff --check`: passes.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
@@ -67,9 +70,10 @@ below are now on `main`.
   preservation.
 - Installed clean temporary project: `lore init`, `lore sync`, `lore doctor` all
   reports OK.
-- Installed dashboard and tray: attach, watcher, note, handoff, assets, foreign
-  origin 403, UI note save, tray Open command focusing the single Lore window,
-  and tray Quit command stopping the loopback server.
+- Installed dashboard and tray checks were run against the previous 1.0.0
+  build: attach, watcher, note, handoff, assets, foreign origin 403, UI note
+  save, tray Open command focusing the single Lore window, and tray Quit command
+  stopping the loopback server. The version-only 1.0.1 patch did not rerun them.
 - Installed failure paths: `lore doctor --json` exits 1 on a failing project;
   `lore import --help` exits 0; `lore export` writes the archive; an Aider
   history path that is a directory is reported, not silently skipped, and two
@@ -84,8 +88,9 @@ The 1.0.1 installer is `build/installer/LoreGo-Setup-1.0.1.exe`
 `lore-desktop.exe`
 `840dd39409b52e91c128287137c92ab87d726ef6cc096740ec93a6fefeca0863`. The
 installed copy matches both hashes and reports `Lore 1.0.1`; `lore doctor`
-passes and the isolated installed-package test passes on the final source. The
-in-place upgrade completed without a clean Windows profile. Lore 1.0.0 remains
+exits 0 with preserved-block warnings only, and the isolated installed-package
+test passes on the final source. The in-place upgrade completed without a clean
+Windows profile. Lore 1.0.0 remains
 merged into `main` and tagged with annotated tag `v1.0.0`; the tag message
 includes `Board: bh-6a424c4e`. The release source is `d98e00b`. The initial tag
 `57a44c0` on `f415f8b` failed the new macOS/Windows CI matrix; after the path

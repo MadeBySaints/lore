@@ -6,9 +6,9 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 16:38** — Lore 1.0.1 is rebuilt and installed in place on the current Windows profile; no clean-profile install is required. The installed CLI reports 1.0.1 and doctor passes.
-- Next: Push and tag 1.0.1 only if requested; otherwise use the installed 1.0.1 build.
-- Avoid: Do not describe 1.0.1 as pushed or tagged; do not claim a clean-profile install was performed (the requirement was waived after the in-place install succeeded).
+- **5 Dec 2026 16:46** — Lore 1.0.1 is rebuilt and installed in place on the current Windows profile; no clean-profile install is required. The installed CLI reports 1.0.1; doctor exits 0 with preserved-block warnings only.
+- Next: Use the installed 1.0.1 build; push and tag only if explicitly requested.
+- Avoid: Do not describe 1.0.1 as pushed or tagged; do not claim a clean-profile install or a new 1.0.1 CI run; dashboard and tray evidence is from the 1.0.0 build.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 

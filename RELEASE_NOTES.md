@@ -84,8 +84,8 @@ and Inno Setup 6.
   CLI, archive and clean sync.
 - `go test -race` was not run because this Windows host has no C compiler
   (CGO is disabled). The regular test suite, vet, formatting, JavaScript syntax
-  check, installed package smoke test and GitHub Actions CI on Ubuntu, macOS and
-  Windows pass.
+  check and installed package smoke test pass on 1.0.1; GitHub Actions CI
+  passed on Ubuntu, macOS and Windows for the 1.0.0 release source.
 - The package was reviewed before release. The review found and this build fixes
   first-install marker-prose replacement, duplicate blocks after a bare managed
   pair, unmatched-marker appends, `doctor --json` success on a failing report,
@@ -100,10 +100,13 @@ and Inno Setup 6.
 
 ## Verification for this build
 
-- `gofmt -l cmd internal` is clean.
+- `gofmt` is clean on the committed LF Go blobs. The Windows checkout uses
+  CRLF, so a worktree `gofmt -l` is not a meaningful check here.
 - `go vet ./...` passes.
 - `go test -count=1 ./...` passes.
-- GitHub Actions CI passes on Ubuntu, macOS and Windows for the release commit.
+- GitHub Actions CI passed on Ubuntu, macOS and Windows for the 1.0.0 release
+  source (`acf9d6e`). The 1.0.1 patch is local and version-only, so there is no
+  new CI run for it.
 - `node --check internal/server/web/app.js` passes.
 - `go build` produces both release binaries.
 - `bin/test-installed-cli.ps1` builds an isolated installer, installs it into a
@@ -116,8 +119,9 @@ and Inno Setup 6.
   The installer hash is
   `6121c2f357e97795c6e7ccdeba23933fa13ed877bdbe20e9499f0e87e798046c`.
 - The installed 1.0.1 copy matches both hashes and reports `Lore 1.0.1`.
-  `lore doctor` passes on this project; the isolated installed-package test also
-  passes on the final source. A clean Windows profile was not needed.
+  `lore doctor` exits 0 with preserved-block warnings only; the isolated
+  installed-package test passes on the final source. A clean Windows profile was
+  not needed.
 - The previous installed build's dashboard attached a temporary project,
   served its assets, recorded a note and a handoff, refused a foreign origin
   with 403, and saved a note through the dashboard UI. Its tray **Open** command
