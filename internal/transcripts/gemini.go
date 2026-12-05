@@ -207,9 +207,9 @@ func (c *collector) addGeminiMessage(session *Session, message geminiMessage) {
 			writes := writeTool(call.Name) || strings.Contains(strings.ToLower(call.Name), "edit")
 			for _, file := range geminiFiles(call.Args) {
 				if writes {
-					addChanged(session, c.root, file)
+					addChanged(session, c.matchRoot, file)
 				} else {
-					addRead(session, c.root, file)
+					addRead(session, c.matchRoot, file)
 				}
 			}
 		}

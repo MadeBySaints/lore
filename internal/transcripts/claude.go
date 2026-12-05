@@ -111,10 +111,10 @@ func (c *collector) parseClaude(path, source string) (Session, bool) {
 		case "assistant":
 			writes, reads := blockFiles(blocks)
 			for _, file := range writes {
-				addChanged(&session, c.root, file)
+				addChanged(&session, c.matchRoot, file)
 			}
 			for _, file := range reads {
-				addRead(&session, c.root, file)
+				addRead(&session, c.matchRoot, file)
 			}
 			if text != "" && !ignorable(text) {
 				session.Did = clip(text, didLimit)

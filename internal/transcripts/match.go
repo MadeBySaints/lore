@@ -65,6 +65,12 @@ func (c *collector) owns(path string) bool {
 	if path == "" {
 		return false
 	}
+	path = filepath.Clean(path)
+	// The common case costs no symlink resolution: the transcript and the
+	// project root are written the same way.
+	if inside(c.root, path) || inside(c.matchRoot, path) {
+		return true
+	}
 	path = canonicalPath(path)
 	if inside(c.matchRoot, path) {
 		return true
@@ -110,8 +116,10 @@ func relPath(root, file string) (string, bool) {
 	if file == "" {
 		return "", false
 	}
+	root = canonicalPath(root)
 	rel := file
 	if filepath.IsAbs(file) {
+		file = canonicalPath(file)
 		r, err := filepath.Rel(root, file)
 		if err != nil || strings.HasPrefix(r, "..") {
 			return "", false

@@ -134,9 +134,9 @@ func (c *collector) parseCodex(path, source string) (Session, bool) {
 				edits := writeTool(line.Payload.Name) || strings.Contains(line.Payload.Arguments, `"patch"`)
 				for _, file := range patchFiles(line.Payload.Arguments) {
 					if edits {
-						addChanged(&session, c.root, file)
+						addChanged(&session, c.matchRoot, file)
 					} else {
-						addRead(&session, c.root, file)
+						addRead(&session, c.matchRoot, file)
 					}
 				}
 			}

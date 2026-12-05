@@ -465,6 +465,30 @@ func TestCollectCapturesSessionsInGitWorktrees(t *testing.T) {
 	}
 }
 
+func TestSymlinkedProjectRootMatchesAndRelativizesFiles(t *testing.T) {
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "project-link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("cannot create a directory symlink: %v", err)
+	}
+	file := filepath.Join(real, "src", "main.go")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, ok := relPath(link, file)
+	if !ok || got != "src/main.go" {
+		t.Fatalf("relPath(%q, %q) = %q, %v", link, file, got, ok)
+	}
+	c := &collector{root: link, matchRoot: canonicalPath(link)}
+	if !c.owns(filepath.Join(real, "src")) {
+		t.Fatal("a session at the real project path was not owned by a symlinked root")
+	}
+}
+
 func TestDigestSeparatesChangedFilesFromReadFiles(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "app")
 	if err := os.MkdirAll(root, 0o755); err != nil {
