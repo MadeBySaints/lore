@@ -51,6 +51,24 @@ Updated the README retry section.
 	}
 }
 
+func TestAiderReportsANonFileHistory(t *testing.T) {
+	root := t.TempDir()
+	_, _, _ = isolateTranscripts(t)
+	if err := os.MkdirAll(filepath.Join(root, ".aider.chat.history.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sessions, _, diag := Collect(root, nil)
+	if len(sessions) != 0 {
+		t.Fatalf("a non-file Aider history produced sessions: %+v", sessions)
+	}
+	for _, issue := range diag.Issues {
+		if strings.Contains(issue, "aider") && strings.Contains(issue, "not a file") {
+			return
+		}
+	}
+	t.Fatalf("a non-file Aider history was silent: %+v", diag.Issues)
+}
+
 func TestAiderIsSilentWhenItWasNeverUsed(t *testing.T) {
 	root := t.TempDir()
 	_, _, _ = isolateTranscripts(t)

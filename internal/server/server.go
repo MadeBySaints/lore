@@ -402,18 +402,22 @@ func decode(r *http.Request, target any) error {
 }
 
 func writeJSON(w http.ResponseWriter, value any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(value)
+	writeJSONStatus(w, http.StatusOK, value)
 }
 
 // writeJSONError reports a failed write with a status the caller can trust;
 // a lock or an unreadable state file must not look like a successful save.
 func writeJSONError(w http.ResponseWriter, status int, message string) {
+	writeJSONStatus(w, status, map[string]string{"error": message})
+}
+
+func writeJSONStatus(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+	if status != http.StatusOK {
+		w.WriteHeader(status)
+	}
+	_ = json.NewEncoder(w).Encode(value)
 }
 
 // noStore keeps the dashboard and its assets out of the browser cache, so a

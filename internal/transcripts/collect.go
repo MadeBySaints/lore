@@ -134,7 +134,12 @@ func (c *collector) coverage() []Coverage {
 
 func (c *collector) visit(path, source string, parse func(string, string) (Session, bool)) {
 	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
+	if err != nil {
+		c.storeError(source, path, err)
+		return
+	}
+	if info.IsDir() {
+		c.issue(fmt.Sprintf("%s transcript %s is not a file", source, path))
 		return
 	}
 	stamp := Stamp{Size: info.Size(), Mod: info.ModTime().UnixNano()}

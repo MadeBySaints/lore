@@ -16,12 +16,9 @@ type aiderSource struct{}
 func (aiderSource) Name() string { return "aider" }
 
 func (aiderSource) Collect(c *collector) {
-	path := filepath.Join(c.root, ".aider.chat.history.md")
-	if _, err := os.Stat(path); err != nil {
-		// Aider is optional; a missing history is not an error.
-		return
-	}
-	c.visit(path, "aider", c.parseAider)
+	// Aider is optional; visit reports a real read failure but treats a missing
+	// history as the normal never-used case.
+	c.visit(filepath.Join(c.root, ".aider.chat.history.md"), "aider", c.parseAider)
 }
 
 // parseAider reads Aider's Markdown history. User turns are `#### ...` lines

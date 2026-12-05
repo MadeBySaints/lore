@@ -1,9 +1,10 @@
 # Lore 1.0 release review
 
-Reviewed 5 December 2026. Scope: the full `main...briefing` diff, 60 files and
-6,428 insertions against 453 deletions, plus the release build and installed
-package. The review was read-only before fixes; the fixes below are now on
-`briefing`.
+Reviewed 5 December 2026. Scope: the full `main...briefing` diff, plus the
+release build and installed package. At review start the diff was 60 files,
+6,428 insertions and 453 deletions; this record also covers the fixes and
+evidence added by the review itself. The review was read-only before fixes; the
+fixes below are now on `briefing`.
 
 ## Fixed in this pass
 
@@ -15,7 +16,7 @@ package. The review was read-only before fixes; the fixes below are now on
 | `lore doctor --json` printed a failing report but exited 0. | JSON mode now exits 1 when the report is not OK. Verified against the installed binary on a bare project. |
 | Failed dashboard attach, note and sync writes returned HTTP 200 with an `error` body. | They now return a real 500. `TestHandoffAPIReportsInvalidAndFailedWrites` covers a failed note and sync. |
 | `lore export` wrote a sensitive archive world-readable on Unix. | Added `fsutil.WritePrivate` and used it for archive output. Windows has no Unix mode bits, so this is a best-effort guard there. |
-| An existing but unreadable Aider or Gemini store looked like an absent optional store. | Aider reports open and scan errors; Gemini reports open and decode errors as a diagnostic without counting matched coverage. `TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched`. |
+| An existing but unreadable Aider or Gemini store looked like an absent optional store. | Aider's history path is now visited like every other transcript: a stat failure is reported, a non-file path is reported, and only a missing history stays silent. Gemini reports open and decode errors as a diagnostic without counting matched coverage. `TestAiderReportsANonFileHistory` and `TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched`. |
 | Gemini recorded `matched` coverage before parsing, so an empty or malformed file looked read. | `coverMatched` runs only after a session produces records. Existing Gemini and Aider ownership tests still pass. |
 | Project discovery stripped leading and trailing whitespace from git paths. | Exact `git ls-files -z` paths are no longer trimmed in `internal/project/gitmap.go` and `scan.go`. |
 | The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
@@ -46,6 +47,7 @@ package. The review was read-only before fixes; the fixes below are now on
 - `go test -count=1 ./...`: passes.
 - `node --check internal/server/web/app.js`: passes.
 - `git diff --check`: passes.
+- `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
 - `bin/test-installed-cli.ps1`: PASS, including the isolated installer,
   instruction targets, Claude hooks, both MCP registrations, status, doctor,
   handoff, search, JSON, archive notes/handoffs/session, a clean second sync,

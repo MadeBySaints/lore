@@ -172,9 +172,9 @@ function openHandoff() {
   document.getElementById("handoffSummary").focus();
 }
 
-function closeHandoff(returnFocus) {
+function closeHandoff() {
   document.getElementById("handoff").classList.remove("open");
-  if (returnFocus !== false) document.getElementById("handoffOpen").focus();
+  document.getElementById("handoffOpen").focus();
 }
 
 async function saveHandoff() {
