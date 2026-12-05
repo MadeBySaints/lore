@@ -86,10 +86,11 @@ and Inno Setup 6.
   first-install marker-prose replacement, duplicate blocks after a bare managed
   pair, unmatched-marker appends, `doctor --json` success on a failing report,
   HTTP 200 on failed dashboard writes, world-readable exports on Unix, silent
-  unreadable Aider/Gemini stores, inaccurate Gemini matched coverage, leading
-  and trailing whitespace being stripped from git paths, unchecked substitutions
-  in the installed-package test, `lore import --help`, and dashboard refresh
-  dropping a note being typed. The review record is in
+    unreadable Aider, Gemini and Freebuff stores, inaccurate Gemini matched
+  coverage, a tray message loop that could migrate off its window thread,
+  leading and trailing whitespace being stripped from git paths, unchecked
+  substitutions in the installed-package test, `lore import --help`, and
+  dashboard refresh dropping a note being typed. The review record is in
   [`docs/release-review.md`](docs/release-review.md).
 
 ## Verification for this build
@@ -103,9 +104,9 @@ and Inno Setup 6.
   temporary folder, exercises init, targets, hooks, status, doctor, handoff,
   search, archive export/import, a clean second sync and uninstall cleanup.
 - The rebuilt package is installed under `%LOCALAPPDATA%\Programs\LoreGo`; its
-  `lore.exe` hash is `0fa59c443f2ce31dfb284e6cb85f844d70372062e1b3a1d0d5811a5f444fa681`
+  `lore.exe` hash is `2306e960d12efcb3e642eee21f45d0c2746bff482c35d986cdf88ab6b7738cd0`
   and its `lore-desktop.exe` hash is
-  `25568bb002b4ab3a635688c0f9739e09b5b2ca070d783c647d6e7f5f667904af`,
+  `36ca2191312532f0f4996f53f10cddd8855b9bf88112f9dfa580538359e403b2`,
   both matching `build/release`.
 - The installed dashboard attached a temporary project, served its assets,
   recorded a note and a handoff, refused a foreign origin with 403, and saved a
@@ -120,4 +121,6 @@ and Inno Setup 6.
   reported `aider transcript ... is not a file` instead of treating Aider as
   unused. With that file exclusively locked, two consecutive installed syncs
   both reported the read failure instead of caching the first into silence.
+  A partly valid Gemini transcript and a malformed Freebuff chat are reported,
+  and neither adds matched coverage.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
