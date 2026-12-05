@@ -390,14 +390,30 @@ func cmdExport(args []string) {
 }
 
 func cmdImport(args []string) {
-	fs := flag.NewFlagSet("import", flag.ExitOnError)
-	project := fs.String("project", "", "project folder")
-	jsonOut := fs.Bool("json", false, "print JSON")
-	fs.Parse(args)
-	if fs.NArg() != 1 {
+	// Accept flags before or after the archive path, like `lore search`.
+	project := ""
+	jsonOut := false
+	var positional []string
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--project" && i+1 < len(args):
+			project = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--project="):
+			project = strings.TrimPrefix(args[i], "--project=")
+		case args[i] == "--json":
+			jsonOut = true
+		case args[i] == "--":
+			positional = append(positional, args[i+1:]...)
+			i = len(args)
+		default:
+			positional = append(positional, args[i])
+		}
+	}
+	if len(positional) != 1 {
 		fatal("give exactly one archive file (or - for stdin)")
 	}
-	path := fs.Arg(0)
+	path := positional[0]
 	var raw []byte
 	var err error
 	if path == "-" {
@@ -408,12 +424,12 @@ func cmdImport(args []string) {
 	if err != nil {
 		fatal("read archive: %v", err)
 	}
-	root := projectRoot(*project)
+	root := projectRoot(project)
 	result, err := engine.Import(root, raw, time.Now())
 	if err != nil {
 		fatal("%v", err)
 	}
-	if *jsonOut {
+	if jsonOut {
 		printJSON(result)
 		return
 	}

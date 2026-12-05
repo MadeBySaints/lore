@@ -130,6 +130,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 	for _, note := range st.Notes {
 		seenNotes[noteKey(note.Text)] = true
 	}
+	addedNotes := false
 	for _, raw := range in.Notes {
 		note := cleanNote(raw)
 		if note.At.IsZero() {
@@ -142,10 +143,18 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 		}
 		if st.AddNoteAt(note) {
 			seenNotes[key] = true
+			addedNotes = true
 			counts.NotesAdded++
 		} else {
 			counts.NotesSkipped++
 		}
+	}
+	if addedNotes {
+		// Notes are rendered newest first. Inserting an old archive note at the
+		// end would make it look newer than target notes that came after it.
+		sort.SliceStable(st.Notes, func(i, j int) bool {
+			return st.Notes[i].At.Before(st.Notes[j].At)
+		})
 	}
 
 	before := make(map[string]transcripts.Session, len(st.Sessions))
@@ -162,10 +171,19 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 			continue
 		}
 		seenSessions[key] = true
-		if old, ok := before[key]; ok && session.File == "" {
-			// The archive strips the local transcript path. Keep the path the
-			// target already knows rather than blanking it during a re-import.
-			session.File = old.File
+		if old, ok := before[key]; ok {
+			// A shorter archive copy is a weaker transcript, even if it carries
+			// more fields. Skip it rather than losing the target digest. An empty
+			// target digest is the exception: there is no memory to lose, and its
+			// high record count may only describe parsed records that had no
+			// displayable content.
+			if session.Records < old.Records && !old.Empty() {
+				counts.SessionsSkipped++
+				continue
+			}
+			// Equal record counts do not prove equal information. Keep every
+			// non-empty target field and add only what the archive can supply.
+			session = mergeSession(old, session)
 		}
 		fresh = append(fresh, session)
 	}
@@ -196,7 +214,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 	for _, h := range st.Handoffs {
 		seenHandoffs[handoffKey(h)] = true
 	}
-	addedHandoffs := 0
+	var candidates []state.Handoff
 	for _, raw := range in.Handoffs {
 		h := cleanHandoff(raw)
 		if h.At.IsZero() {
@@ -207,8 +225,27 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 			counts.HandoffsSkipped++
 			continue
 		}
+		seenHandoffs[key] = true
+		candidates = append(candidates, h)
+	}
+	// The normal history cap must never evict a target handoff. Imported
+	// records fill only free capacity, newest first; the rest are reported as
+	// skipped. This keeps the import additive even when both sides are full.
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return candidates[i].At.After(candidates[j].At)
+	})
+	capacity := handoffLimit - len(st.Handoffs)
+	if capacity < 0 {
+		capacity = 0
+	}
+	addedHandoffs := 0
+	for _, h := range candidates {
+		if capacity == 0 {
+			counts.HandoffsSkipped++
+			continue
+		}
 		if st.AddHandoff(h, now) {
-			seenHandoffs[key] = true
+			capacity--
 			addedHandoffs++
 			counts.HandoffsAdded++
 		} else {
@@ -216,17 +253,78 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 		}
 	}
 	if addedHandoffs > 0 {
-		// AddHandoff appends. Sort before the cap so an older archived handoff
-		// can never become the latest briefing merely because it was imported
-		// after a newer target one.
+		// AddHandoff appends. Sort so an older archived handoff can never become
+		// the latest briefing merely because it was imported after a newer one.
 		sort.SliceStable(st.Handoffs, func(i, j int) bool {
 			return st.Handoffs[i].At.Before(st.Handoffs[j].At)
 		})
-		if len(st.Handoffs) > handoffLimit {
-			st.Handoffs = st.Handoffs[len(st.Handoffs)-handoffLimit:]
-		}
 	}
 	return counts
+}
+
+// mergeSession augments an existing digest instead of replacing it. Target
+// fields are never blanked or shortened; the archive fills gaps, adds unseen
+// list entries and may raise the record count. A later normal sync can still
+// refresh the digest from its own transcript.
+func mergeSession(old, in transcripts.Session) transcripts.Session {
+	out := old
+	out.Records = max(out.Records, in.Records)
+	if out.Started.IsZero() {
+		out.Started = in.Started
+	}
+	if out.Ended.IsZero() {
+		out.Ended = in.Ended
+	}
+	if out.File == "" {
+		out.File = in.File
+	}
+	if out.Title == "" {
+		out.Title = in.Title
+	}
+	if out.Did == "" {
+		out.Did = in.Did
+	}
+	if out.Model == "" {
+		out.Model = in.Model
+	}
+	if out.Execution == "" {
+		out.Execution = in.Execution
+	}
+	if out.Commit == "" {
+		out.Commit = in.Commit
+	}
+	if out.CommitSubject == "" {
+		out.CommitSubject = in.CommitSubject
+	}
+	out.Asked = mergeStrings(out.Asked, in.Asked, 4)
+	out.Files = mergeStrings(out.Files, in.Files, 50)
+	out.Changed = mergeStrings(out.Changed, in.Changed, 50)
+	out.Read = mergeStrings(out.Read, in.Read, 50)
+	out.ChangedMore = max(out.ChangedMore, in.ChangedMore)
+	out.ReadMore = max(out.ReadMore, in.ReadMore)
+	return out
+}
+
+func mergeStrings(a, b []string, maxItems int) []string {
+	out := append([]string(nil), a...)
+	if len(out) >= maxItems {
+		return out
+	}
+	seen := make(map[string]bool, len(out)+len(b))
+	for _, value := range out {
+		seen[value] = true
+	}
+	for _, value := range b {
+		if value == "" || seen[value] {
+			continue
+		}
+		out = append(out, value)
+		seen[value] = true
+		if len(out) == maxItems {
+			break
+		}
+	}
+	return out
 }
 
 func sameSession(a, b transcripts.Session) bool {

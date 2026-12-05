@@ -52,8 +52,16 @@ lore doctor
 lore sync
 ```
 
-If there is no backup, create a new state with `lore init` or `lore sync` and
-re-add the important notes and the latest handoff from the committed
+If there is no backup, move the corrupt file aside before creating a new state;
+`lore sync` (and `lore init`) refuse to overwrite an unreadable state on
+purpose:
+
+```sh
+mv .lore/state.json .lore/state.json.broken
+lore sync
+```
+
+Then re-add the important notes and the latest handoff from the committed
 `wiki.md`. Do not copy a `state.json` from another project: its transcript
 stamps refer to that project's provider files. The journal alone is not a
 substitute for state; it has no notes, handoffs or transcript stamps.

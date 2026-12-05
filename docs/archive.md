@@ -17,8 +17,8 @@ lore import ./lore-memory.json
 ```
 
 On PowerShell, use the same arguments; a path containing spaces must be quoted.
-The import archive argument comes after any flags. Importing `-` reads the
-archive from stdin.
+The import archive argument may come before or after any flags. Importing `-`
+reads the archive from stdin.
 
 ## What is in the archive
 
@@ -47,21 +47,28 @@ Import is additive. It never removes a target note, handoff or digest.
 
 - **Notes**: appended when their text is not already present, compared
   case-insensitively after whitespace normalization. Original timestamps are
-  preserved. Notes are redacted and capped at 600 characters.
+  preserved, and the combined note list is ordered by time so an old imported
+  note cannot look newer than existing memory. Notes are redacted and capped at
+  600 characters.
 - **Handoffs**: appended unless the target already has the same timestamp and
-  summary. The combined history is sorted by timestamp, and the normal 50-record
-  cap applies; the newest record remains the brief at the top of `wiki.md`.
-- **Sessions**: matched by provider source and session ID. The archive copy
-  replaces the target digest only when it saw **at least as many transcript
-  records**. A shorter archive copy is skipped, so an import cannot lose a
-  richer digest. A target forget tombstone always wins and the session is
-  skipped. Existing local transcript paths are retained.
+  summary. Target handoffs are never evicted: imported records fill only free
+  capacity in the normal 50-record history, newest imported first, and excess
+  imports are reported as skipped. The combined history is sorted by timestamp,
+  so the newest record remains the brief at the top of `wiki.md`.
+- **Sessions**: matched by provider source and session ID. A matching target
+  digest is **augmented**, not replaced: every non-empty target field is kept,
+  the archive fills empty fields, file lists are unioned and the record count can
+  rise. A shorter archive copy (fewer transcript records) is skipped when the
+  target digest has displayable content; an empty target digest can still be
+  filled. A target forget tombstone always wins and the session is skipped.
+  Existing local transcript paths are retained.
 - **Everything else**: the imported sessions do not advance or replace provider
   stamps. The next normal sync still reads new transcripts and refreshes the
   bank.
 
 A second import of the same archive is a no-op. `lore import --json` prints the
-add/skip counts and the resulting sync summary.
+add/skip counts and the resulting sync summary. If both sides have full handoff
+history, import adds no handoffs rather than deleting a target one.
 
 ## Redaction and trust
 
