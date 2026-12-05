@@ -128,9 +128,8 @@ and Inno Setup 6.
   path focused the single Lore window and left the watcher running; **Quit**
   stopped the tray process and the loopback server. The pop-up menu itself was
   not pointer-clicked in this check.
-- The installed 1.0.1 CLI reports `Lore 1.0.1` and `lore doctor` passes on this
-  project. The previous build's full init/targets/hooks/archive flow passed, and
-  the isolated installed-package test reran PASS on the final source. On a
+- The previous build's full init/targets/hooks/archive flow passed, and the
+  isolated installed-package test reran PASS on the final source. On a
   deliberately failing project, `lore doctor --json` exits 1; `lore import
   --help` exits 0.
 - With `.aider.chat.history.md` present as a directory, its `lore sync`
