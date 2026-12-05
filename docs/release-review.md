@@ -23,6 +23,8 @@ below are now on `main`.
 | A worktree session was dropped on macOS and Windows CI because git reported the worktree's real path while the transcript recorded a symlinked or short temp path. | `canonicalPath` resolves both sides before matching, and the worktree test prints the root, worktree and git list when it fails. The new GitHub Actions matrix passes on Ubuntu, macOS and Windows. |
 | A symlinked project root could own a session but drop its changed/read files because `relPath` used the unresolved root, and a new file that did not exist yet could not be resolved through its parent. | `owns` uses the resolved root for matching, `relPath` resolves the nearest existing ancestor and keeps the missing tail, and `TestSymlinkedProjectRootMatchesAndRelativizesFiles` covers an existing and a new file. |
 | A symlinked folder inside the project that pointed outside was accepted as owned while `relPath` rejected its files, so a session could be captured with an empty file list. | `owns` canonicalizes before containment, and the symlink-root test also checks that an escaping folder is rejected. |
+| A relative tool path could traverse a symlink inside the project and be recorded as a project file even though its target was outside. | `relPath` resolves every target against the canonical root and rejects anything outside; the symlink test covers `escape/secret.go`. |
+| The worktree test turned any git setup error into a skip, silently removing its coverage. | Only a missing git executable skips; git command failures now fail the test. |
 | The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
 | `lore import --help` treated `--help` as an archive path. | The manual parser prints usage and exits 0. Verified against the installed binary. |
 | The dashboard's Handoff save had no network-error feedback, the dialog had no dialog semantics or Escape close, and the 15-second status refresh rebuilt the composer and dropped a note being typed. | Added error feedback, dialog semantics, Escape/focus return, and draft/focus preservation across refresh. Checked in the installed dashboard: a note saved through the UI. |
@@ -75,18 +77,19 @@ below are now on `main`.
   Freebuff chat are reported and do not add matched coverage.
 
 The final installer is `build/installer/LoreGo-Setup-1.0.0.exe`
-(hash `91369b49e69b6f973a25f14ec4ab30b7149632f5b177912b85ff58a7119e27a5`).
+(hash `73f0b4df4418837705422d415caa3dfed934e3421282ecfc0cad9303e14c7b45`).
 `build/release` has `lore.exe`
-`cd3c3a08fec055b2b18844f98e6cc3a1d0c57944b50e6179830305422e2c09fd` and
+`3a8a476c856410f3b9a78ae95c7d3c957eaa7b18a01f5fcbf9acfd773ea7ec9b` and
 `lore-desktop.exe`
-`ea1437992534b28332685e23470d15fb51bde21d5d8593b98b40866d88fe8b90`. The
+`81258e36c2a066042987b72c904f2da7886421d0217e23d26ec6b16822db463f`. The
 local installed copy is the previous build
 (`d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058` /
 `57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b`)
 because a Lore tray process was running during packaging; the isolated
 installed-package test passes on the final source. Lore 1.0.0 is merged into
 `main` and tagged with annotated tag `v1.0.0` on the release-record commit;
-the tag message includes `Board: bh-6a424c4e`. The release source is `916fbff`.
+the tag message includes `Board: bh-6a424c4e`. The release source is `d98e00b`.
 The initial tag `57a44c0` on `f415f8b` failed the new macOS/Windows CI matrix;
-after the path fixes in `7f853be`, `ae62904` and `916fbff`, the tag was replaced
-through `dcda500` on `75e71d2` and `d8c94aa` on `c2723e1` to the final record.
+after the path fixes in `7f853be`, `ae62904`, `c2723e1`, `916fbff` and `d98e00b`,
+the tag was replaced through `dcda500` on `75e71d2` and `d8c94aa` on
+`c2723e1` to the final record.
