@@ -483,9 +483,23 @@ func TestSymlinkedProjectRootMatchesAndRelativizesFiles(t *testing.T) {
 	if !ok || got != "src/main.go" {
 		t.Fatalf("relPath(%q, %q) = %q, %v", link, file, got, ok)
 	}
+	if got, ok := relPath(link, filepath.Join(real, "src", "new.go")); !ok || got != "src/new.go" {
+		t.Fatalf("relPath for a new file = %q, %v", got, ok)
+	}
 	c := &collector{root: link, matchRoot: canonicalPath(link)}
 	if !c.owns(filepath.Join(real, "src")) {
 		t.Fatal("a session at the real project path was not owned by a symlinked root")
+	}
+
+	claude, _, _ := isolateTranscripts(t)
+	newFile := filepath.Join(real, "src", "new.go")
+	writeLines(t, filepath.Join(claude, "-link", "link.jsonl"),
+		`{"type":"user","sessionId":"link-1","timestamp":"2026-11-29T09:00:00Z","cwd":"`+slash(real)+`","message":{"role":"user","content":"Add the file"}}`,
+		`{"type":"assistant","sessionId":"link-1","timestamp":"2026-11-29T09:01:00Z","cwd":"`+slash(real)+`","message":{"role":"assistant","content":[{"type":"tool_use","name":"Write","input":{"file_path":"`+slash(newFile)+`"}}]}}`,
+	)
+	sessions, _, _ := Collect(link, nil)
+	if len(sessions) != 1 || len(sessions[0].Files) != 1 || sessions[0].Files[0] != "src/new.go" {
+		t.Fatalf("symlinked root session files = %+v", sessions)
 	}
 }
 

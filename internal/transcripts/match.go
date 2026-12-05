@@ -135,7 +135,9 @@ func relPath(root, file string) (string, bool) {
 
 // canonicalPath resolves symlinks and relative paths so a worktree reported by
 // git matches the path stored in a transcript. macOS temp paths and Windows
-// short names otherwise look like different folders.
+// short names otherwise look like different folders. A file that does not exist
+// yet is resolved through its nearest existing parent, so a new file under a
+// symlinked project still relativizes.
 func canonicalPath(path string) string {
 	if path == "" {
 		return ""
@@ -144,10 +146,28 @@ func canonicalPath(path string) string {
 	if err != nil {
 		abs = path
 	}
+	abs = filepath.Clean(abs)
 	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		abs = real
+		return filepath.Clean(real)
 	}
-	return filepath.Clean(abs)
+	dir := abs
+	var tail []string
+	for {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		tail = append(tail, filepath.Base(dir))
+		dir = parent
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			parts := append([]string{real}, tail...)
+			for i, j := 1, len(parts)-1; i < j; i, j = i+1, j-1 {
+				parts[i], parts[j] = parts[j], parts[i]
+			}
+			return filepath.Clean(filepath.Join(parts...))
+		}
+	}
+	return abs
 }
 
 func samePath(a, b string) bool {
