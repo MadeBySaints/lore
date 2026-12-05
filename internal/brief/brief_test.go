@@ -118,6 +118,14 @@ func TestContextStartsWithTheHandoffAndStaysInsideTheBudget(t *testing.T) {
 	}
 }
 
+func TestRecentHonorsItsByteBudget(t *testing.T) {
+	root := fixture(t)
+	out := Recent(root, 1000)
+	if len(out) > 1000 {
+		t.Fatalf("recent is %d bytes, want <= 1000", len(out))
+	}
+}
+
 func TestRecentPutsHandoffBeforeSessions(t *testing.T) {
 	root := fixture(t)
 	out := Recent(root)

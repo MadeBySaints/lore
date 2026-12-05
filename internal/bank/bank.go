@@ -25,6 +25,9 @@ const (
 
 	StartMarker = "<!-- lore:start -->"
 	EndMarker   = "<!-- lore:end -->"
+	// ManagedSignature lets a hand-edited generated block stay identifiable
+	// without treating arbitrary marker-looking prose as Lore's own.
+	ManagedSignature = "<!-- lore:managed -->"
 )
 
 // JournalPath is the local digest journal for a project.
@@ -90,6 +93,34 @@ func Ensure(root string) ([]string, error) {
 // outside them. A file without markers gets the block appended so the user's
 // own text stays where it is.
 func SetBlock(path, block string) (bool, error) {
+	return setBlock(path, block, false, "", false)
+}
+
+// SetBlockExpected is SetBlock for a block Lore already owns. expected is the
+// hash recorded at the last write; choosing by hash means marker-looking prose
+// earlier in the file is never mistaken for the generated section.
+func SetBlockExpected(path, block, expected string) (bool, error) {
+	return setBlock(path, block, true, expected, false)
+}
+
+// SetBlockExpectedAny is for a target file Lore has already installed. If the
+// managed body was replaced by a bare marker pair, there is no generated
+// heading left to recognize; with only that pair it is safe to treat it as the
+// block and preserve the old bytes as a conflict first.
+func SetBlockExpectedAny(path, block, expected string) (bool, error) {
+	return setBlock(path, block, true, expected, true)
+}
+
+// MarkManaged adds the signature that tells a generated block apart from
+// marker-looking prose. It is idempotent.
+func MarkManaged(block string) string {
+	if strings.Contains(block, ManagedSignature) {
+		return block
+	}
+	return strings.Replace(block, StartMarker, StartMarker+"\n"+ManagedSignature, 1)
+}
+
+func setBlock(path, block string, managed bool, expected string, replaceAny bool) (bool, error) {
 	block = strings.TrimSpace(block)
 	raw, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
@@ -97,22 +128,41 @@ func SetBlock(path, block string) (bool, error) {
 	}
 	text := string(raw)
 	var next string
-	if start, end, ok := blockBounds(text); ok {
+	if managed {
+		blockStart, blockEnd := -1, -1
+		selector := SelectBlock
+		if replaceAny {
+			selector = SelectBlockAny
+		}
+		if _, start, end, ok := selector(text, expected); ok {
+			blockStart, blockEnd = start, end
+		}
+		if blockStart >= 0 {
+			next = text[:blockStart] + block + text[blockEnd:]
+		} else {
+			next = appendBlock(text, block)
+		}
+	} else if start, end, ok := blockBounds(text); ok {
 		next = text[:start] + block + text[end:]
 	} else if start := strings.Index(text, StartMarker); start >= 0 {
 		// A start marker without a matching end marker is a malformed managed
 		// block. Appending another copy would make the corruption worse, so
 		// leave the file alone and let doctor report it.
 		return false, errors.New("managed block has a start marker but no end marker")
-	} else if strings.TrimSpace(text) == "" {
-		next = block + "\n"
 	} else {
-		next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+		next = appendBlock(text, block)
 	}
 	if next == text {
 		return false, nil
 	}
 	return true, fsutil.WriteString(path, next)
+}
+
+func appendBlock(text, block string) string {
+	if strings.TrimSpace(text) == "" {
+		return block + "\n"
+	}
+	return strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
 }
 
 // ExtractBlock returns the text between the lore markers, markers included.
@@ -124,11 +174,14 @@ func ExtractBlock(text string) (string, bool) {
 	return text[start:end], true
 }
 
-// blockBounds finds the marker lines, never a marker-looking substring inside
-// ordinary prose. A note can quote the marker without changing where the
-// managed block starts or ends.
-func blockBounds(text string) (start, end int, ok bool) {
-	start = -1
+type markerPair struct {
+	start, end int
+	block      string
+}
+
+func markerPairs(text string) []markerPair {
+	var pairs []markerPair
+	start := -1
 	for offset := 0; offset < len(text); {
 		lineEnd := strings.IndexByte(text[offset:], '\n')
 		if lineEnd < 0 {
@@ -141,9 +194,74 @@ func blockBounds(text string) (start, end int, ok bool) {
 		case start < 0 && strings.TrimSpace(line) == StartMarker:
 			start = offset
 		case start >= 0 && strings.TrimSpace(line) == EndMarker:
-			return start, offset + len(line), true
+			end := offset + len(line)
+			pairs = append(pairs, markerPair{start: start, end: end, block: text[start:end]})
+			start = -1
 		}
 		offset += lineEnd
+	}
+	return pairs
+}
+
+// SelectBlock returns the pair a strict managed write should replace. The
+// recorded hash wins, then a block carrying Lore's signature or generated
+// heading. Arbitrary marker-looking prose is never selected.
+func SelectBlock(text, expected string) (block string, start, end int, ok bool) {
+	return selectBlock(text, expected, false)
+}
+
+// SelectBlockAny is for a target file Lore owns and already installed. If its
+// body was replaced by a bare marker pair, a single pair is the target block.
+func SelectBlockAny(text, expected string) (block string, start, end int, ok bool) {
+	return selectBlock(text, expected, true)
+}
+
+func selectBlock(text, expected string, allowSingle bool) (block string, start, end int, ok bool) {
+	pairs := markerPairs(text)
+	if expected != "" {
+		for _, pair := range pairs {
+			if Hash(pair.block) == expected {
+				return pair.block, pair.start, pair.end, true
+			}
+		}
+	}
+	for _, pair := range pairs {
+		if GeneratedBlock(pair.block) {
+			return pair.block, pair.start, pair.end, true
+		}
+	}
+	if allowSingle && len(pairs) == 1 {
+		return pairs[0].block, pairs[0].start, pairs[0].end, true
+	}
+	return "", 0, 0, false
+}
+
+// GeneratedBlock distinguishes a Lore-generated section from prose that
+// happens to contain the markers.
+func GeneratedBlock(block string) bool {
+	if strings.Contains(block, ManagedSignature) {
+		return true
+	}
+	for _, marker := range []string{
+		"Project memory (Lore)",
+		"## Decisions and notes",
+		"## Where we left off",
+		"## Code map",
+		"Lore keeps this project's memory",
+	} {
+		if strings.Contains(block, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// blockBounds finds the marker lines, never a marker-looking substring inside
+// ordinary prose. A note can quote the marker without changing where the
+// managed block starts or ends.
+func blockBounds(text string) (start, end int, ok bool) {
+	if pairs := markerPairs(text); len(pairs) > 0 {
+		return pairs[0].start, pairs[0].end, true
 	}
 	return 0, 0, false
 }

@@ -114,8 +114,9 @@ func trimTo(text string, limit int) string {
 
 // Recent is the resuming-a-session view: the latest handoff, then where the
 // last chats left off. It says what Lore cannot know (whether the work
-// finished) instead of implying a session is complete.
-func Recent(root string) string {
+// finished) instead of implying a session is complete. An optional byte budget
+// keeps the CLI and MCP ceiling honest.
+func Recent(root string, maxBytes ...int) string {
 	st, err := state.Load(root)
 	if err != nil {
 		return "Lore could not read its state: " + err.Error()
@@ -146,7 +147,19 @@ func Recent(root string) string {
 		}
 	}
 	b.WriteString("\nLore records what was asked and which files were touched, not whether the work finished. Check those files before continuing.\n")
-	return b.String()
+	text := strings.TrimSpace(b.String())
+	limit := DefaultContextBytes
+	if len(maxBytes) > 0 && maxBytes[0] > 0 {
+		limit = maxBytes[0]
+	}
+	if len(text) > limit {
+		const suffix = "\n… (truncated; read the files for the rest)"
+		if limit <= len(suffix) {
+			return suffix[:limit]
+		}
+		text = trimTo(text, limit-len(suffix)) + suffix
+	}
+	return text
 }
 
 func recentSessions(st *state.State, limit int) string {

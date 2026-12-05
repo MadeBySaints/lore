@@ -279,7 +279,7 @@ func ensureShim(root string) error {
 func setManagedBlock(root string, st *state.State, name, body string, now time.Time, result *Result) (bool, error) {
 	path := filepath.Join(root, name)
 	if raw, err := os.ReadFile(path); err == nil {
-		if current, ok := bank.ExtractBlock(string(raw)); ok {
+		if current, _, _, ok := bank.SelectBlock(string(raw), st.Blocks[name]); ok {
 			previous := st.Blocks[name]
 			if previous != "" && previous != bank.Hash(current) {
 				conflictRel := filepath.ToSlash(filepath.Join(".lore", "conflicts", fmt.Sprintf("%s.%s.md", name, now.Format("20060102-150405"))))
@@ -292,7 +292,8 @@ func setManagedBlock(root string, st *state.State, name, body string, now time.T
 			}
 		}
 	}
-	changed, err := bank.SetBlock(path, body)
+	body = bank.MarkManaged(body)
+	changed, err := bank.SetBlockExpected(path, body, st.Blocks[name])
 	if err != nil {
 		return false, err
 	}

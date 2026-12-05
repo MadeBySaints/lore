@@ -190,12 +190,12 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 	switch params.Name {
 	case "lore_context":
 		mode := stringArg("mode")
-		if mode == "recent" {
-			return text(brief.Recent(root)), nil
-		}
 		maxBytes := 0
 		if value, ok := params.Arguments["maxBytes"].(float64); ok {
 			maxBytes = int(value)
+		}
+		if mode == "recent" {
+			return text(brief.Recent(root, maxBytes)), nil
 		}
 		return text(brief.Context(root, stringArg("query"), maxBytes)), nil
 	case "lore_handoff":

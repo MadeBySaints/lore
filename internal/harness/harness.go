@@ -203,7 +203,7 @@ var instructionTargets = []struct {
 // idempotent. AGENTS.md is handled by the bank, not here.
 func InstallInstructionTargets(root, body string) ([]string, error) {
 	var changed []string
-	body = "<!-- lore:start -->\n" + strings.TrimSpace(body) + "\n<!-- lore:end -->"
+	body = bank.MarkManaged("<!-- lore:start -->\n" + strings.TrimSpace(body) + "\n<!-- lore:end -->")
 	hashes := instructionBlockHashes(root)
 	hashesChanged := false
 	for _, target := range instructionTargets {
@@ -219,13 +219,17 @@ func InstallInstructionTargets(root, body string) ([]string, error) {
 			}
 		}
 		if raw, err := os.ReadFile(path); err == nil {
-			if oldBlock, ok := bank.ExtractBlock(string(raw)); ok && hashes[target.Rel] != "" && hashes[target.Rel] != bank.Hash(oldBlock) {
+			oldBlock, _, _, ok := bank.SelectBlockAny(string(raw), hashes[target.Rel])
+			if !ok {
+				oldBlock, ok = bank.ExtractBlock(string(raw))
+			}
+			if ok && hashes[target.Rel] != "" && hashes[target.Rel] != bank.Hash(oldBlock) {
 				if err := preserveBlock(root, target.Rel, oldBlock); err != nil {
 					return changed, err
 				}
 			}
 		}
-		didChange, err := bank.SetBlock(path, body)
+		didChange, err := bank.SetBlockExpectedAny(path, body, hashes[target.Rel])
 		if err != nil {
 			return changed, err
 		}
@@ -255,7 +259,7 @@ func MissingInstructionTargets(root string) []string {
 			missing = append(missing, target.Rel)
 			continue
 		}
-		if _, ok := bank.ExtractBlock(string(raw)); !ok {
+		if block, ok := bank.ExtractBlock(string(raw)); !ok || !bank.GeneratedBlock(block) {
 			missing = append(missing, target.Rel)
 		}
 	}

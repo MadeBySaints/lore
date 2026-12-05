@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"lore/internal/bank"
+	"lore/internal/harness"
 	"lore/internal/render"
 	"lore/internal/state"
 	"lore/internal/transcripts"
@@ -110,6 +111,29 @@ func TestForgetSessionRemovesItAndLeavesATombstone(t *testing.T) {
 	}
 }
 
+func TestSyncLeavesMarkerLookingProseAlone(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, bank.AgentsFile)
+	prose := "These are my notes.\n\n" + bank.StartMarker + "\nThis is prose, not the managed block.\n" + bank.EndMarker + "\n\n"
+	if err := os.WriteFile(path, []byte(prose+read(t, path)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Sync(root, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	text := read(t, path)
+	if !strings.Contains(text, "This is prose, not the managed block.") {
+		t.Fatalf("marker-looking prose was overwritten:\n%s", text)
+	}
+	if strings.Count(text, "## Project memory (Lore)") != 1 {
+		t.Fatalf("managed block was duplicated:\n%s", text)
+	}
+}
+
 func TestSyncDoesNotTreatCRLFAsAnExternalEdit(t *testing.T) {
 	root := demoProject(t)
 	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
@@ -163,6 +187,46 @@ func TestDoctorReportsMissingInstructionTargets(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err != nil {
 		t.Fatalf("doctor --fix did not restore the target: %v", err)
+	}
+}
+
+func TestDoctorDetectsAnEmptyInstructionBlock(t *testing.T) {
+	root := demoProject(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(root, exe); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "CLAUDE.md")
+	text := read(t, path)
+	start := strings.Index(text, bank.StartMarker)
+	end := strings.Index(text, bank.EndMarker)
+	if start < 0 || end < start {
+		t.Fatalf("target has no block:\n%s", text)
+	}
+	if err := os.WriteFile(path, []byte(text[:start]+bank.StartMarker+"\n<!-- intentionally empty -->\n"+bank.EndMarker+text[end+len(bank.EndMarker):]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Doctor(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warned := false
+	for _, check := range report.Checks {
+		if check.Name == "instruction targets" && check.Status == "warn" {
+			warned = true
+		}
+	}
+	if !warned {
+		t.Fatalf("an empty target was reported healthy: %+v", report.Checks)
+	}
+	if _, err := Doctor(root, true); err != nil {
+		t.Fatal(err)
+	}
+	if missing := harness.MissingInstructionTargets(root); len(missing) != 0 {
+		t.Fatalf("--fix did not restore the target: %v", missing)
 	}
 }
 

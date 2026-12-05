@@ -368,9 +368,11 @@ func cmdContext(args []string) {
 	jsonOut := fs.Bool("json", false, "print JSON")
 	fs.Parse(args)
 	root := projectRoot(*project)
-	text := brief.Context(root, *query, *maxBytes)
+	text := ""
 	if *recent {
-		text = brief.Recent(root)
+		text = brief.Recent(root, *maxBytes)
+	} else {
+		text = brief.Context(root, *query, *maxBytes)
 	}
 	if *jsonOut {
 		printJSON(map[string]any{"root": root, "bytes": len(text), "text": text})

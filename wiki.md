@@ -1,6 +1,7 @@
 # Lore wiki
 
 <!-- lore:start -->
+<!-- lore:managed -->
 _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off

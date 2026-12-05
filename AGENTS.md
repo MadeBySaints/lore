@@ -1,4 +1,5 @@
 <!-- lore:start -->
+<!-- lore:managed -->
 ## Project memory (Lore)
 
 Lore keeps this project's memory in these files:
