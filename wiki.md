@@ -6,7 +6,7 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 13:55** — Memory export/import and the recovery guide are complete on briefing (HEAD b0d72a5); release binaries, the Windows installer and the installed app were rebuilt from this HEAD (SHA256 D738F764B884...); the isolated installed-CLI test passes including a session archive.
+- **5 Dec 2026 13:57** — Memory export/import and the recovery guide are complete; release binaries, the Windows installer and the installed app were rebuilt from the current code (SHA256 61CD4F4D...), and the isolated installed-CLI test passes including a session archive.
 - Next: Review the full main...briefing diff and finish the release gate; Test the dashboard, tray and a clean-profile install before merging
 - Avoid: Do not push, tag or merge without an explicit request
 
