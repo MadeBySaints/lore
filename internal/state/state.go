@@ -203,7 +203,14 @@ func (s *State) MergeSessions(in []transcripts.Session) {
 // The text is redacted before it is stored: wiki.md is committed, and a note is
 // the most likely place for a pasted credential to reach it.
 func (s *State) AddNote(text string, at time.Time) bool {
-	text = transcripts.Redact(strings.Join(strings.Fields(text), " "))
+	return s.AddNoteAt(Note{At: at, Text: text})
+}
+
+// AddNoteAt is AddNote for an imported note whose original timestamp should be
+// preserved. The text is cleaned the same way, and an empty or duplicate note is
+// still rejected.
+func (s *State) AddNoteAt(note Note) bool {
+	text := transcripts.Redact(strings.Join(strings.Fields(note.Text), " "))
 	if text == "" {
 		return false
 	}
@@ -216,7 +223,7 @@ func (s *State) AddNote(text string, at time.Time) bool {
 			return false
 		}
 	}
-	s.Notes = append(s.Notes, Note{At: at, Text: text})
+	s.Notes = append(s.Notes, Note{At: note.At, Text: text})
 	return true
 }
 

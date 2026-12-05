@@ -96,6 +96,8 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore remember "text" [--project DIR]` | Record a decision in `wiki.md`. |
 | `lore handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION]` | Record where this session stopped; the next session sees it first. |
 | `lore forget --note "text"` or `lore forget --session ID --source NAME` | Remove a note or tombstone a session. |
+| `lore export [--project DIR] [--output FILE]` | Write a redacted archive of notes, handoffs and session digests (`-` writes to stdout). |
+| `lore import [--project DIR] FILE` | Merge a portable archive additively; never deletes or weakens a digest. |
 | `lore context [--recent] [--query Q] [--max-bytes N]` | Print the prioritized memory, with a context budget. |
 | `lore search "terms" [--limit N]` | Rank session, note and memory-file matches; supports `source:`, `file:` and `after:`. |
 | `lore doctor [--fix]` | Check memory markers, state, integrations, stores and secrets; `--fix` repairs Lore's integrations. |
@@ -113,6 +115,10 @@ The project defaults to the current directory or `$LORE_PROJECT`.
 where `state.json` and the journal live, what the schema backup means, how to
 review a managed-block conflict, why forget tombstones exist, and how to recover
 when a provider store cannot be read.
+
+For a portable copy, `lore export` writes notes, handoffs and digests to a
+versioned archive and `lore import` merges it additively. The format, merge rules
+and redaction are documented in [`docs/archive.md`](docs/archive.md).
 
 ## Privacy and limits
 

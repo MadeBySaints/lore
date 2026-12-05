@@ -17,6 +17,7 @@ import (
 	"lore/internal/bank"
 	"lore/internal/brief"
 	"lore/internal/engine"
+	"lore/internal/fsutil"
 	"lore/internal/mcp"
 	"lore/internal/proc"
 	"lore/internal/render"
@@ -54,6 +55,10 @@ func main() {
 		cmdHandoff(args[1:])
 	case "forget":
 		cmdForget(args[1:])
+	case "export":
+		cmdExport(args[1:])
+	case "import":
+		cmdImport(args[1:])
 	case "context":
 		cmdContext(args[1:])
 	case "search":
@@ -91,6 +96,8 @@ Usage:
   lore remember "text" [--project DIR] record a decision in wiki.md
   lore handoff --summary "..."          record where this session stopped
   lore forget --note "..."              remove a note (or --session ID --source NAME)
+  lore export [--project DIR] [--output FILE|-]  write a portable memory archive
+  lore import [--project DIR] FILE      merge a memory archive into this project
   lore context [--recent] [--query Q]   print the prioritized memory
   lore search "terms" [--limit N]       rank session, note and file matches
   lore doctor [--fix]                   check (and repair) the integrations
@@ -357,6 +364,63 @@ func cmdForget(args []string) {
 		return
 	}
 	fmt.Printf("Forgot %d record(s); %d sessions and %d notes remain.\n", removed, result.Sessions, result.Notes)
+}
+
+func cmdExport(args []string) {
+	fs := flag.NewFlagSet("export", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	output := fs.String("output", "-", "archive file, or - for stdout")
+	fs.Parse(args)
+	root := projectRoot(*project)
+	result, err := engine.Export(root, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *output == "-" {
+		if _, err := os.Stdout.Write(result.Data); err != nil {
+			fatal("write archive: %v", err)
+		}
+		fmt.Fprintf(os.Stderr, "Exported %d notes, %d handoffs and %d sessions.\n", result.Notes, result.Handoffs, result.Sessions)
+		return
+	}
+	if err := fsutil.Write(*output, result.Data); err != nil {
+		fatal("write archive: %v", err)
+	}
+	fmt.Printf("Exported %d notes, %d handoffs and %d sessions to %s.\n", result.Notes, result.Handoffs, result.Sessions, *output)
+}
+
+func cmdImport(args []string) {
+	fs := flag.NewFlagSet("import", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		fatal("give exactly one archive file (or - for stdin)")
+	}
+	path := fs.Arg(0)
+	var raw []byte
+	var err error
+	if path == "-" {
+		raw, err = io.ReadAll(os.Stdin)
+	} else {
+		raw, err = os.ReadFile(path)
+	}
+	if err != nil {
+		fatal("read archive: %v", err)
+	}
+	root := projectRoot(*project)
+	result, err := engine.Import(root, raw, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *jsonOut {
+		printJSON(result)
+		return
+	}
+	counts := result.Counts
+	fmt.Printf("Imported into %s: %d notes, %d handoffs, %d sessions added; %d sessions merged; %d skipped.\n",
+		root, counts.NotesAdded, counts.HandoffsAdded, counts.SessionsAdded, counts.SessionsMerged,
+		counts.NotesSkipped+counts.HandoffsSkipped+counts.SessionsSkipped)
 }
 
 func cmdContext(args []string) {

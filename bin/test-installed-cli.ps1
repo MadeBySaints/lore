@@ -237,6 +237,21 @@ try {
     throw "Search did not return the handoff and note:`n$($search.text)"
   }
 
+  Step 'lore export and lore import'
+  $archive = Join-Path $temp 'memory-archive.json'
+  $archiveTarget = Join-Path $temp 'archive target'
+  New-Item -ItemType Directory -Force $archiveTarget | Out-Null
+  Invoke-Lore @('export', '--project', $project, '--output', $archive) | Out-Null
+  if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
+    throw "Export did not create $archive"
+  }
+  Invoke-Lore @('init', '--project', $archiveTarget) | Out-Null
+  Invoke-Lore @('import', '--project', $archiveTarget, $archive) | Out-Null
+  $archiveWiki = Get-Content -LiteralPath (Join-Path $archiveTarget 'wiki.md') -Raw
+  if ($archiveWiki -notmatch 'Installed CLI end-to-end sentinel' -or $archiveWiki -notmatch 'Installed CLI search sentinel') {
+    throw 'Import did not render the exported handoff and note in the target project'
+  }
+
   Step 'lore sync --json settles the documents'
   $settled = Invoke-Lore @('sync', '--project', $project, '--json') | ConvertFrom-Json
   Write-Host "   indexed $($settled.files) files, $($settled.sessions) sessions, $($settled.notes) notes"
@@ -293,5 +308,5 @@ try {
 }
 
 if ($success) {
-  Write-Host 'PASS: installed CLI init, targets, hooks, status, doctor, handoff, search, JSON, clean sync and uninstall cleanup'
+  Write-Host 'PASS: installed CLI init, targets, hooks, status, doctor, handoff, search, archive import/export, JSON, clean sync and uninstall cleanup'
 }

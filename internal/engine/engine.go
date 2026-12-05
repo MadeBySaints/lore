@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"lore/internal/archive"
 	"lore/internal/bank"
 	"lore/internal/fsutil"
 	"lore/internal/harness"
@@ -40,6 +41,94 @@ type Result struct {
 	Coverage []transcripts.Coverage `json:"coverage,omitempty"`
 	// Skipped is set when another Lore process held the write lock.
 	Skipped bool `json:"skipped,omitempty"`
+}
+
+// ExportResult is a portable memory snapshot. The archive bytes are omitted
+// from JSON mode so a caller cannot accidentally mix the envelope with a
+// summary.
+type ExportResult struct {
+	Root     string `json:"root"`
+	Project  string `json:"project"`
+	Notes    int    `json:"notes"`
+	Handoffs int    `json:"handoffs"`
+	Sessions int    `json:"sessions"`
+	Bytes    int    `json:"bytes"`
+	Exported bool   `json:"exported"`
+	Data     []byte `json:"-"`
+}
+
+// ImportResult reports the additive merge and the sync that rendered it.
+type ImportResult struct {
+	Root   string         `json:"root"`
+	Counts archive.Counts `json:"counts"`
+	Result Result         `json:"result"`
+}
+
+// Export reads the current memory into a portable archive. It does not create
+// or modify project files; a missing state simply produces an empty archive.
+func Export(root string, now time.Time) (ExportResult, error) {
+	resolved, err := bank.Resolve(root)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	st, err := state.Load(resolved)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	a := archive.New(bank.Name(resolved), st, now)
+	data, err := archive.Encode(a)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	return ExportResult{
+		Root:     resolved,
+		Project:  a.Project,
+		Notes:    len(a.Notes),
+		Handoffs: len(a.Handoffs),
+		Sessions: len(a.Sessions),
+		Bytes:    len(data),
+		Exported: true,
+		Data:     data,
+	}, nil
+}
+
+// Import validates an archive, merges it additively under the project lock and
+// refreshes the memory bank. It never removes a target note, handoff or digest.
+func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
+	in, err := archive.Decode(raw)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	resolved, err := bank.Resolve(root)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	if _, err := bank.Ensure(resolved); err != nil {
+		return ImportResult{}, err
+	}
+	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".lore", "sync.lock"), 5*time.Second)
+	if err != nil {
+		return ImportResult{Root: resolved}, err
+	}
+	defer lock.Release()
+	st, err := state.Load(resolved)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	counts := archive.Merge(st, in, now)
+	result := ImportResult{Root: resolved, Counts: counts}
+	if counts.Total() == 0 {
+		return result, nil
+	}
+	if err := st.Save(resolved); err != nil {
+		return ImportResult{}, err
+	}
+	synced, err := syncProject(resolved, now, false)
+	if err != nil {
+		return result, err
+	}
+	result.Result = synced
+	return result, nil
 }
 
 // InstallResult summarizes connect/init.
