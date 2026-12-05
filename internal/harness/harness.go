@@ -223,7 +223,10 @@ func InstallInstructionTargets(root, body string) ([]string, error) {
 			if !ok {
 				oldBlock, ok = bank.ExtractBlock(string(raw))
 			}
-			if ok && hashes[target.Rel] != "" && hashes[target.Rel] != bank.Hash(oldBlock) {
+			// A target may already contain a marker pair that Lore did not
+			// generate, or the hash file may have been deleted. Preserve that
+			// block before replacing it so a first install cannot discard prose.
+			if ok && hashes[target.Rel] != bank.Hash(oldBlock) {
 				if err := preserveBlock(root, target.Rel, oldBlock); err != nil {
 					return changed, err
 				}

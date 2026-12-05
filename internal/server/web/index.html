@@ -35,9 +35,9 @@
   </div>
 </div>
 
-<div class="modal" id="handoff">
+<div class="modal" id="handoff" role="dialog" aria-modal="true" aria-labelledby="handoffTitle">
   <div class="sheet">
-    <header><h2>Record a handoff</h2><button class="btn ghost" style="margin-left:auto" onclick="closeHandoff()">Close</button></header>
+    <header><h2 id="handoffTitle">Record a handoff</h2><button class="btn ghost" style="margin-left:auto" onclick="closeHandoff()">Close</button></header>
     <div class="handoff-form">
       <label>Summary<textarea id="handoffSummary" rows="3" maxlength="400" placeholder="Where did the work stop?"></textarea></label>
       <div class="handoff-grid">

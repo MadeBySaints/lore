@@ -7,6 +7,34 @@ import (
 	"testing"
 )
 
+func TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched(t *testing.T) {
+	root := t.TempDir()
+	gemini := filepath.Join(t.TempDir(), "gemini")
+	project := filepath.Join(gemini, "tmp", "demo")
+	chats := filepath.Join(project, "chats")
+	if err := os.MkdirAll(chats, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, ".project_root"), []byte(root+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, filepath.Join(chats, "broken.jsonl"), `{"sessionId":"broken",`)
+	isolateTranscripts(t)
+	t.Setenv("LORE_GEMINI_DIR", gemini)
+
+	sessions, _, diag := Collect(root, nil)
+	if len(sessions) != 0 {
+		t.Fatalf("malformed transcript produced sessions: %+v", sessions)
+	}
+	joined := strings.Join(diag.Issues, "\n")
+	if !strings.Contains(joined, "gemini transcript") {
+		t.Fatalf("malformed Gemini transcript was silent: %+v", diag.Issues)
+	}
+	if cov := coverageFor(diag, "gemini"); cov == nil || cov.Matched != 0 {
+		t.Fatalf("malformed Gemini transcript counted as matched: %+v", diag.Coverage)
+	}
+}
+
 func TestGeminiReadsJSONLAndLegacyJSONForThisProject(t *testing.T) {
 	root := t.TempDir()
 	gemini := filepath.Join(t.TempDir(), "gemini")

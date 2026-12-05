@@ -383,7 +383,7 @@ func cmdExport(args []string) {
 		fmt.Fprintf(os.Stderr, "Exported %d notes, %d handoffs and %d sessions.\n", result.Notes, result.Handoffs, result.Sessions)
 		return
 	}
-	if err := fsutil.Write(*output, result.Data); err != nil {
+	if err := fsutil.WritePrivate(*output, result.Data); err != nil {
 		fatal("write archive: %v", err)
 	}
 	fmt.Printf("Exported %d notes, %d handoffs and %d sessions to %s.\n", result.Notes, result.Handoffs, result.Sessions, *output)
@@ -396,6 +396,9 @@ func cmdImport(args []string) {
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		switch {
+		case args[i] == "--help" || args[i] == "-h":
+			fmt.Println("Usage: lore import [--project DIR] [--json] FILE\n       lore import [--project DIR] [--json] -")
+			return
 		case args[i] == "--project" && i+1 < len(args):
 			project = args[i+1]
 			i++
@@ -518,6 +521,9 @@ func cmdDoctor(args []string) {
 	}
 	if *jsonOut {
 		printJSON(report)
+		if !report.OK {
+			os.Exit(1)
+		}
 		return
 	}
 	fmt.Println("Lore doctor:", report.Root)

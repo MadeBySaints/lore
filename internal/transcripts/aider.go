@@ -2,6 +2,7 @@ package transcripts
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,15 +31,16 @@ func (aiderSource) Collect(c *collector) {
 func (c *collector) parseAider(path, source string) (Session, bool) {
 	f, err := os.Open(path)
 	if err != nil {
+		c.storeError(source, path, err)
 		return Session{}, false
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
+		c.storeError(source, path, err)
 		return Session{}, false
 	}
 	session := Session{Source: source, File: path, ID: "aider-history"}
-	c.coverMatched(source)
 	session.Started = info.ModTime()
 	session.Ended = info.ModTime()
 
@@ -80,9 +82,14 @@ func (c *collector) parseAider(path, source string) (Session, bool) {
 		reply.WriteString("\n")
 	}
 	flush()
+	if err := scanner.Err(); err != nil {
+		c.issue(fmt.Sprintf("%s transcript %s: %v", source, path, err))
+		return Session{}, false
+	}
 	if session.Records == 0 {
 		return Session{}, false
 	}
+	c.coverMatched(source)
 	if session.Title == "" {
 		session.Title = "Untitled session"
 	}

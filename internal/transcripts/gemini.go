@@ -3,6 +3,8 @@ package transcripts
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -127,15 +129,18 @@ type geminiDocument struct {
 func (c *collector) parseGemini(path, source string) (Session, bool) {
 	f, err := os.Open(path)
 	if err != nil {
+		c.storeError(source, path, err)
 		return Session{}, false
 	}
 	defer f.Close()
 	session := Session{Source: source, File: path}
-	c.coverMatched(source)
 	decoder := json.NewDecoder(bufio.NewReader(f))
 	for {
 		var doc geminiDocument
 		if err := decoder.Decode(&doc); err != nil {
+			if err != io.EOF {
+				c.issue(fmt.Sprintf("%s transcript %s: %v", source, path, err))
+			}
 			break
 		}
 		if doc.SessionID != "" {
@@ -163,6 +168,7 @@ func (c *collector) parseGemini(path, source string) (Session, bool) {
 	if session.Records == 0 {
 		return Session{}, false
 	}
+	c.coverMatched(source)
 	if session.Title == "" {
 		session.Title = "Untitled session"
 	}

@@ -366,8 +366,19 @@ func ensureShim(root string) error {
 // hand edit is never silently lost.
 func setManagedBlock(root string, st *state.State, name, body string, now time.Time, result *Result) (bool, error) {
 	path := filepath.Join(root, name)
+	replaceAny := false
 	if raw, err := os.ReadFile(path); err == nil {
-		if current, _, _, ok := bank.SelectBlock(string(raw), st.Blocks[name]); ok {
+		current, _, _, ok := bank.SelectBlock(string(raw), st.Blocks[name])
+		if !ok && st.Blocks[name] != "" {
+			// A hand edit can replace the generated body with a bare marker
+			// pair, which has no generated heading left to recognize. A single
+			// pair is the only safe fallback; preserve it as a conflict and
+			// replace it rather than appending a duplicate block.
+			if candidate, _, _, anyOK := bank.SelectBlockAny(string(raw), st.Blocks[name]); anyOK {
+				current, ok, replaceAny = candidate, true, true
+			}
+		}
+		if ok {
 			previous := st.Blocks[name]
 			if previous != "" && previous != bank.Hash(current) {
 				conflictRel := filepath.ToSlash(filepath.Join(".lore", "conflicts", fmt.Sprintf("%s.%s.md", name, now.Format("20060102-150405"))))
@@ -381,7 +392,13 @@ func setManagedBlock(root string, st *state.State, name, body string, now time.T
 		}
 	}
 	body = bank.MarkManaged(body)
-	changed, err := bank.SetBlockExpected(path, body, st.Blocks[name])
+	var changed bool
+	var err error
+	if replaceAny {
+		changed, err = bank.SetBlockExpectedAny(path, body, st.Blocks[name])
+	} else {
+		changed, err = bank.SetBlockExpected(path, body, st.Blocks[name])
+	}
 	if err != nil {
 		return false, err
 	}

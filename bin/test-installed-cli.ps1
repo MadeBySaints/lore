@@ -101,6 +101,16 @@ function Build-TestInstaller {
   # and must not launch the dashboard after a silent install.
   $spec = $spec -replace '(?ms)^\[Icons\]\r?\n.*?(?=^\[Run\])', ''
   $spec = $spec -replace '(?ms)^\[Run\]\r?\n.*\z', ''
+  # Refuse to compile if a source edit changed the template in a way the
+  # substitutions no longer match: a silent miss could target the real install.
+  if ($spec -notmatch ('AppId=' + [regex]::Escape($id))) { throw 'test AppId substitution did not apply' }
+  if ($spec -match 'AppId=\{\{9F2B7C64') { throw 'production AppId survived the test rewrite' }
+  if ($spec.Contains('..\build\release\lore.exe') -or $spec.Contains('..\build\release\lore-desktop.exe')) {
+    throw 'production release source survived the test rewrite'
+  }
+  if ($spec -notmatch [regex]::Escape((Join-Path $release 'lore.exe'))) { throw 'test lore.exe source was not substituted' }
+  if ($spec -match '(?m)^\[Icons\]') { throw '[Icons] section survived the test rewrite' }
+  if ($spec -match '(?m)^\[Run\]') { throw '[Run] section survived the test rewrite' }
   Set-Content -LiteralPath $testSpec -Value $spec -Encoding Ascii
   $compilerOutput = & $iscc $testSpec 2>&1
   if ($LASTEXITCODE -ne 0) {

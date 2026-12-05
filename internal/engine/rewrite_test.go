@@ -134,6 +134,37 @@ func TestSyncLeavesMarkerLookingProseAlone(t *testing.T) {
 	}
 }
 
+func TestSyncRecoversABareManagedBlockWithoutDuplicatingMarkers(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, bank.AgentsFile)
+	bare := "# Notes\n\n" + bank.StartMarker + "\n" + bank.EndMarker + "\n"
+	if err := os.WriteFile(path, []byte(bare), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Sync(root, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := read(t, path)
+	if strings.Count(text, bank.StartMarker) != 1 || strings.Count(text, bank.EndMarker) != 1 {
+		t.Fatalf("bare managed block was duplicated:\n%s", text)
+	}
+	if !strings.Contains(text, "## Project memory (Lore)") {
+		t.Fatalf("managed block was not restored:\n%s", text)
+	}
+	if len(result.Issues) == 0 {
+		t.Fatal("the hand-edited bare block was not reported")
+	}
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "AGENTS.md.*.md"))
+	if len(conflicts) != 1 {
+		t.Fatalf("conflicts = %v", conflicts)
+	}
+}
+
 func TestSyncDoesNotTreatCRLFAsAnExternalEdit(t *testing.T) {
 	root := demoProject(t)
 	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)

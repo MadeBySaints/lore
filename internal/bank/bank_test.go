@@ -84,6 +84,21 @@ func TestSetBlockReplacesOnlyTheManagedSection(t *testing.T) {
 	}
 }
 
+func TestSetBlockRefusesAnUnmatchedManagedMarker(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, bank.WikiFile)
+	seed := "# Wiki\n\n" + bank.StartMarker + "\nold\n"
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bank.SetBlockExpected(path, "new", ""); err == nil {
+		t.Fatal("an unmatched managed marker was appended to instead of refused")
+	}
+	if text := read(t, path); text != seed {
+		t.Fatalf("a refused write changed the file:\n%s", text)
+	}
+}
+
 func read(t *testing.T, path string) string {
 	t.Helper()
 	raw, err := os.ReadFile(path)

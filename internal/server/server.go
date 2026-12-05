@@ -241,7 +241,7 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.Attach(body.Path)
 	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "result": result, "status": s.snapshot()})
@@ -270,7 +270,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := engine.Sync(root, time.Now())
 	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if result.Skipped {
@@ -310,7 +310,7 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	result, added, err := engine.Remember(root, body.Text, time.Now())
 	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	s.mu.Lock()

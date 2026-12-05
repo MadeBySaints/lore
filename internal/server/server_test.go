@@ -186,6 +186,12 @@ func TestHandoffAPIReportsInvalidAndFailedWrites(t *testing.T) {
 	if code := postCode(t, server.URL+"/api/handoff", map[string]string{"summary": "A real summary"}); code != http.StatusInternalServerError {
 		t.Fatalf("failed handoff write got %d", code)
 	}
+	if code := postCode(t, server.URL+"/api/note", map[string]string{"text": "A note"}); code != http.StatusInternalServerError {
+		t.Fatalf("failed note write got %d", code)
+	}
+	if code := postCode(t, server.URL+"/api/sync", map[string]string{}); code != http.StatusInternalServerError {
+		t.Fatalf("failed sync got %d", code)
+	}
 
 	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/handoff", strings.NewReader(`{"summary":"A real summary"}`))
 	request.Host = "127.0.0.1"

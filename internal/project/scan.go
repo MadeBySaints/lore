@@ -124,7 +124,7 @@ func Scan(root string) (Snapshot, error) {
 	sort.Strings(rels)
 
 	for _, rel := range rels {
-		rel = filepath.ToSlash(strings.TrimSpace(rel))
+		rel = filepath.ToSlash(rel)
 		if rel == "" || rel == ".mcp.json" || strings.HasPrefix(rel, ".lore/") {
 			continue
 		}

@@ -56,6 +56,29 @@ func TestInstructionTargetConflictIsPreserved(t *testing.T) {
 	}
 }
 
+func TestInstructionTargetMarkerProseIsPreservedOnFirstInstall(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "CLAUDE.md")
+	seed := "# My rules\n\nThese are my notes.\n\n<!-- lore:start -->\nThis is prose, not Lore's block.\n<!-- lore:end -->\n"
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallInstructionTargets(root, "portable prompt"); err != nil {
+		t.Fatal(err)
+	}
+	text := read(t, path)
+	if !strings.Contains(text, "portable prompt") || !strings.Contains(text, "These are my notes.") {
+		t.Fatalf("install did not preserve the surrounding file:\n%s", text)
+	}
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "CLAUDE.md.*.md"))
+	if len(conflicts) != 1 {
+		t.Fatalf("conflicts = %v", conflicts)
+	}
+	if !strings.Contains(read(t, conflicts[0]), "This is prose, not Lore's block.") {
+		t.Fatal("marker prose was not preserved in a conflict copy")
+	}
+}
+
 func TestHookWithoutCommandIsNotInstalled(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0o755); err != nil {

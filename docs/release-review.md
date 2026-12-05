@@ -1,0 +1,61 @@
+# Lore 1.0 release review
+
+Reviewed 5 December 2026. Scope: the full `main...briefing` diff, 60 files and
+6,428 insertions against 453 deletions, plus the release build and installed
+package. The review was read-only before fixes; the fixes below are now on
+`briefing`.
+
+## Fixed in this pass
+
+| Finding | Fix and regression |
+| --- | --- |
+| `lore init` replaced marker-looking prose in `CLAUDE.md`, `GEMINI.md` and the other instruction targets when the target had no stored hash. | `internal/harness` now preserves the old block as a conflict whenever it differs, including a first install with no hash. `TestInstructionTargetMarkerProseIsPreservedOnFirstInstall`. |
+| A bare managed marker pair in `AGENTS.md` was appended to instead of recovered, producing two blocks. | `internal/engine` detects one bare pair for a known target, preserves it as a conflict, and replaces it. `TestSyncRecoversABareManagedBlockWithoutDuplicatingMarkers`. |
+| An unmatched start marker in a managed file was appended to, worsening the corruption. | `bank.setBlock` now refuses an unmatched managed marker and leaves the file untouched. `TestSetBlockRefusesAnUnmatchedManagedMarker`. |
+| `lore doctor --json` printed a failing report but exited 0. | JSON mode now exits 1 when the report is not OK. Verified against the installed binary on a bare project. |
+| Failed dashboard attach, note and sync writes returned HTTP 200 with an `error` body. | They now return a real 500. `TestHandoffAPIReportsInvalidAndFailedWrites` covers a failed note and sync. |
+| `lore export` wrote a sensitive archive world-readable on Unix. | Added `fsutil.WritePrivate` and used it for archive output. Windows has no Unix mode bits, so this is a best-effort guard there. |
+| An existing but unreadable Aider or Gemini store looked like an absent optional store. | Aider reports open and scan errors; Gemini reports open and decode errors as a diagnostic without counting matched coverage. `TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched`. |
+| Gemini recorded `matched` coverage before parsing, so an empty or malformed file looked read. | `coverMatched` runs only after a session produces records. Existing Gemini and Aider ownership tests still pass. |
+| Project discovery stripped leading and trailing whitespace from git paths. | Exact `git ls-files -z` paths are no longer trimmed in `internal/project/gitmap.go` and `scan.go`. |
+| The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
+| `lore import --help` treated `--help` as an archive path. | The manual parser prints usage and exits 0. Verified against the installed binary. |
+| The dashboard's Handoff save had no network-error feedback, the dialog had no dialog semantics or Escape close, and the 15-second status refresh rebuilt the composer and dropped a note being typed. | Added error feedback, dialog semantics, Escape/focus return, and draft/focus preservation across refresh. Checked in the installed dashboard: a note saved through the UI. |
+| The 1.0 release notes were absent. | Added `RELEASE_NOTES.md` and linked it from the README. |
+
+## Recorded, not fixed
+
+- A clean Windows-profile install cannot be created on this host. The isolated
+  installer test installs into a temporary folder, but it is not a new Windows
+  user profile.
+- `go test -race` is unavailable because this host has no C compiler and CGO is
+  disabled.
+- Aider and Gemini are covered by temporary fixtures, not every real store
+  variant. Gemini slash-command and subagent records remain a real-store check.
+- Freebuff Cloud has no local export path, Freebuff CLI keys its store by folder
+  name, and Cursor records no working directory. These are documented limits,
+  not silent empty stores.
+- A shortcut that requests the tray cannot add an icon to a dashboard already
+  running without `--tray`; README now says to close it and reopen from the
+  shortcut.
+
+## Verification
+
+- `gofmt -l cmd internal`: clean.
+- `go vet ./...`: passes.
+- `go test -count=1 ./...`: passes.
+- `node --check internal/server/web/app.js`: passes.
+- `git diff --check`: passes.
+- `bin/test-installed-cli.ps1`: PASS, including the isolated installer,
+  instruction targets, Claude hooks, both MCP registrations, status, doctor,
+  handoff, search, JSON, archive notes/handoffs/session, a clean second sync,
+  uninstall cleanup and memory preservation.
+- Installed clean temporary project: `lore init`, `lore sync`, `lore doctor` all
+  reports OK.
+- Installed dashboard and tray: attach, watcher, note, handoff, assets, foreign
+  origin 403, UI note save, tray Open and tray Quit.
+- Installed failure paths: `lore doctor --json` exits 1 on a failing project;
+  `lore import --help` exits 0; `lore export` writes the archive.
+
+The reviewed build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`;
+the installed hashes match `build/release`. Nothing was merged, pushed or tagged.

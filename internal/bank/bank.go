@@ -139,6 +139,10 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 		}
 		if blockStart >= 0 {
 			next = text[:blockStart] + block + text[blockEnd:]
+		} else if strings.Contains(text, StartMarker) || strings.Contains(text, EndMarker) {
+			// A managed file with an unmatched marker is already malformed.
+			// Appending another block would make the corruption worse.
+			return false, errors.New("managed block has an unmatched lore marker")
 		} else {
 			next = appendBlock(text, block)
 		}

@@ -62,7 +62,7 @@ func gitProjectFiles(root string) ([]string, error) {
 	var files []string
 	seen := map[string]bool{}
 	for _, raw := range bytes.Split(out, []byte{0}) {
-		rel := filepath.ToSlash(strings.TrimSpace(string(raw)))
+		rel := filepath.ToSlash(string(raw))
 		if rel == "" || seen[rel] {
 			continue
 		}
