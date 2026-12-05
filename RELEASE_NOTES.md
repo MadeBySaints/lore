@@ -104,9 +104,9 @@ and Inno Setup 6.
   CRLF, so a worktree `gofmt -l` is not a meaningful check here.
 - `go vet ./...` passes.
 - `go test -count=1 ./...` passes.
-- GitHub Actions CI passed on Ubuntu, macOS and Windows for the 1.0.0 release
-  source (`acf9d6e`). The 1.0.1 patch is local and version-only, so there is no
-  new CI run for it.
+- GitHub Actions CI passed on Ubuntu, macOS and Windows for the 1.0.0
+  release-record commit (`acf9d6e`; source `d98e00b`). The 1.0.1 patch is local
+  and version-only, so there is no new CI run for it.
 - `node --check internal/server/web/app.js` passes.
 - `go build` produces both release binaries.
 - `bin/test-installed-cli.ps1` builds an isolated installer, installs it into a
