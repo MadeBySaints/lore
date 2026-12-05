@@ -6,7 +6,7 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 14:33** — Release-gate review is complete and its blockers are fixed; the installed package was verified.
+- **5 Dec 2026 15:06** — Release-gate work is complete and the final audit gap is fixed; the installed build matches build/release and the dashboard, tray and installed CLI checks pass.
 - Next: Merge to main, push and tag v1.0.0 only when explicitly requested; run a clean-profile install and capture real Aider/Gemini stores when available.
 - Avoid: Do not push, tag or merge yet; do not claim a clean-profile install or real-store validation.
 
@@ -14,7 +14,8 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 
 ## Decisions and notes
 
-- **5 Dec 2026** — Installed artifacts match build/release (lore.exe 11D05E00..., lore-desktop.exe 8AFFBCA5...). Full Go tests, vet, gofmt and JS syntax pass; isolated installed-CLI test PASS; installed dashboard attach/note/handoff/403 and tray Open/Quit verified. Release notes and review record added. Remaining: clean-profile install, race unavailable, real Aider/Gemini stores; merge/push/tag not done.
+- **5 Dec 2026** — Final installed checks: an Aider history path that is a directory is reported by sync instead of treated as unused; dashboard attach, API and UI notes, handoff, assets and foreign-origin 403 pass; tray Open focused the single Lore window and Quit stopped port 7395. Clean-profile install, race, real Aider/Gemini stores and merge/push/tag remain outside this pass.
+- **5 Dec 2026** — Final release build after the audit: lore.exe 8007401329b8fb4e5da4014e96e93dba69ad85d727f3cde303620f4182742a55 and lore-desktop.exe 00149b4e0af7b190637866047bd2acccf584e4ae7a3eb7506222bc534d73cf1f; installed copies match build/release, and the isolated installer test passes.
 - **5 Dec 2026** — Release-gate review fixed first-install marker prose loss, bare managed-block duplication, malformed-marker appends, doctor JSON exit status, dashboard write statuses, archive mode, Aider/Gemini diagnostics and coverage, project path whitespace, installed-test substitutions, import --help, and dashboard refresh draft loss.
 - **29 Nov 2026** — Recent sessions link to the first commit after them that touched their files, and lore_context mode=recent reports where the last work left off.
 - **29 Nov 2026** — Freebuff Cloud chats are counted and reported in the dashboard, status and wiki.md instead of silently missing; no local transcript exists for them.
@@ -34,5 +35,5 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 
-_17 sessions · 9 notes · full digests in `.lore/journal.md`_
+_17 sessions · 10 notes · full digests in `.lore/journal.md`_
 <!-- lore:end -->

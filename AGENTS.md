@@ -15,7 +15,7 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 14:33** — Release-gate review is complete and its blockers are fixed; the installed package was verified.
+- **5 Dec 2026 15:06** — Release-gate work is complete and the final audit gap is fixed; the installed build matches build/release and the dashboard, tray and installed CLI checks pass.
 - Next: Merge to main, push and tag v1.0.0 only when explicitly requested; run a clean-profile install and capture real Aider/Gemini stores when available.
 - Avoid: Do not push, tag or merge yet; do not claim a clean-profile install or real-store validation.
 
