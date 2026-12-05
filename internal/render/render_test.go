@@ -170,6 +170,31 @@ func TestWikiKeepsItsCaps(t *testing.T) {
 	}
 }
 
+func TestCommittedDocumentsRedactPackageCommitAndBranchSecrets(t *testing.T) {
+	token := "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+	st := &state.State{Version: state.Version, Sessions: []transcripts.Session{{
+		ID: "s1", Source: "codex", Title: "Land the queue", Did: "Landed it.",
+		Ended: time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC), Commit: "abc1234", CommitSubject: token,
+	}}}
+	snap := project.Snapshot{
+		Packages: []project.Package{{Path: "internal/queue", Purpose: token}},
+		Branch:   token,
+		Commits:  []project.CommitInfo{{Hash: "abc1234", Subject: token}},
+	}
+	docs, err := Bank("/home/dev/demo", st, snap, time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"wiki": docs.Wiki, "index": docs.Index, "journal": docs.Journal} {
+		if strings.Contains(body, token) {
+			t.Fatalf("%s leaked the token:\n%s", name, body)
+		}
+		if !strings.Contains(body, "[redacted]") {
+			t.Fatalf("%s did not record a redaction:\n%s", name, body)
+		}
+	}
+}
+
 func TestWikiPinsTheLatestHandoff(t *testing.T) {
 	st, snap, now := sample()
 	docs, err := Bank("/home/dev/demo", st, snap, now)

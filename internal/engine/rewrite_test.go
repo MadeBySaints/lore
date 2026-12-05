@@ -2,6 +2,7 @@ package engine
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -106,6 +107,75 @@ func TestForgetSessionRemovesItAndLeavesATombstone(t *testing.T) {
 	}
 	if len(st.Sessions) != 0 || !st.ForgotSession("codex", "secret") {
 		t.Fatalf("state = %+v", st)
+	}
+}
+
+func TestSyncDoesNotTreatCRLFAsAnExternalEdit(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, bank.WikiFile)
+	raw := read(t, path)
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(raw, "\n", "\r\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Sync(root, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Issues) != 0 {
+		t.Fatalf("CRLF was reported as an external edit: %+v", result.Issues)
+	}
+	if conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(conflicts) != 0 {
+		t.Fatalf("CRLF created conflict copies: %v", conflicts)
+	}
+}
+
+func TestAnnotateBackfillsCommitSubjects(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	root := demoProject(t)
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v (%s)", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	run("init", "-q")
+	run("config", "user.email", "test@example.com")
+	run("config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(root, "queue.go"), []byte("package demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "queue.go")
+	run("commit", "-qm", "Land the queue")
+	hash := run("rev-parse", "--short=7", "HEAD")
+	now := time.Now()
+	st, err := state.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Sessions = append(st.Sessions, transcripts.Session{
+		ID: "linked", Source: "codex", Title: "Queue work", Asked: []string{"queue"},
+		Ended: now, Commit: hash, Files: []string{"queue.go"},
+	})
+	if err := st.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	st, err = state.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Sessions) != 1 || st.Sessions[0].CommitSubject != "Land the queue" {
+		t.Fatalf("backfilled subject = %+v", st.Sessions)
 	}
 }
 

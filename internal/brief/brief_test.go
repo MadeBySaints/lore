@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"lore/internal/bank"
 	"lore/internal/state"
@@ -72,16 +73,30 @@ func TestSearchRanksSessionsFirstAndSupportsFilters(t *testing.T) {
 	if strings.Contains(filtered, "Fix the sync lock") {
 		t.Fatalf("source filter did not exclude codex:\n%s", filtered)
 	}
+	if strings.Contains(filtered, "## Handoffs") || strings.Contains(filtered, "## Notes") {
+		t.Fatalf("source filter leaked unrelated memory:\n%s", filtered)
+	}
 	fileHit := Search(root, "heartbeat file:lock.go", 8)
 	if !strings.Contains(fileHit, "Fix the sync lock") {
 		t.Fatalf("file filter missed the changed path:\n%s", fileHit)
 	}
-	after := Search(root, "dashboard after:2026-12-03", 8)
+	after := Search(root, "dashboard after:2026-12-06", 8)
 	if strings.Contains(after, "Style the dashboard") {
 		t.Fatalf("after filter kept an older session:\n%s", after)
 	}
+	if strings.Contains(after, "## Handoffs") || strings.Contains(after, "## Notes") {
+		t.Fatalf("after filter leaked older memory:\n%s", after)
+	}
 	if no := Search(root, "definitely-absent", 8); !strings.Contains(no, "No matches") {
 		t.Fatalf("empty result = %q", no)
+	}
+}
+
+func TestTrimToDoesNotSplitARune(t *testing.T) {
+	text := "aaaaaaaé"
+	got := trimTo(text, len(text)-1)
+	if !utf8.ValidString(got) || got != "aaaaaaa" {
+		t.Fatalf("trimTo = %q (valid=%v)", got, utf8.ValidString(got))
 	}
 }
 

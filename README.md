@@ -115,7 +115,7 @@ Freebuff Desktop chats are read from its per-project SQLite store through a copi
 
 A store that cannot be read is reported as an issue instead of being treated as empty, and a single `.lore/sync.lock` stops the watcher, a hook and the MCP server from overwriting each other's notes.
 
-Sessions started in a subfolder or a git worktree of the project are captured too, and `lore status` prints coverage per source: how many transcripts were read, how many belong to this project and how many to other folders. Digests list the files a session changed separately from the ones it only read.
+Sessions started in a subfolder or a git worktree of the project are captured too, and `lore status` prints coverage per source: cumulative read events, how many belong to this project and how many to other folders. Reads are not distinct transcripts (a guide whose store changes is read again), so the line is labelled as reads. Digests list the files a session changed separately from the ones it only read.
 
 Handoffs are agent-authored evidence: `lore` pins the newest one at the top of `wiki.md`, injects it at Claude Code's SessionStart and returns it first from `lore_context mode=recent`. `lore forget --session` leaves a tombstone so a later transcript change cannot resurrect it; `lore forget --note` removes an exact note. If someone edits a generated block outside Lore, the next sync copies the old block to `.lore/conflicts/` and reports it instead of silently replacing it.
 

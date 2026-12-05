@@ -7,6 +7,29 @@ import (
 	"testing"
 )
 
+func TestHookExecutableMustExist(t *testing.T) {
+	root := t.TempDir()
+	if _, err := InstallClaude(root, filepath.Join(t.TempDir(), "missing", "lore.exe")); err != nil {
+		t.Fatal(err)
+	}
+	if ClaudeInstalled(root) {
+		t.Fatal("a missing hook executable was reported as healthy")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallClaude(root, exe); err != nil {
+		t.Fatal(err)
+	}
+	if !ClaudeInstalled(root) {
+		t.Fatal("a runnable hook set was reported as unhealthy")
+	}
+	if events, commands := ClaudeHookInfo(root); events != len(ClaudeEvents()) || len(commands) == 0 {
+		t.Fatalf("hook info = %d events, %d commands", events, len(commands))
+	}
+}
+
 func TestInstructionTargetsAreManagedAndPreserveUserText(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "CLAUDE.md")

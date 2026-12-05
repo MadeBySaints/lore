@@ -79,18 +79,10 @@ func ShimPath(root string) string {
 	return filepath.Join(root, ".lore", "bin", name)
 }
 
-// ShimCommand is the relative command an agent can run from the project root.
-func ShimCommand() string {
-	if runtime.GOOS == "windows" {
-		return ".\\.lore\\bin\\lore.cmd"
-	}
-	return "./.lore/bin/lore"
-}
-
 // PortablePrompt is the AGENTS.md version of the session prompt. It uses
 // project-relative file names and the local shim, so the committed block stays
 // correct after a clone, a move or a rebuild.
-func PortablePrompt(root string) string {
+func PortablePrompt() string {
 	body, err := execute("portable", portableData{Command: "lore"})
 	if err != nil {
 		return "Lore keeps this project's memory in wiki.md and index.md. Read both before planning."
@@ -99,14 +91,14 @@ func PortablePrompt(root string) string {
 }
 
 // AgentBlock is the managed section placed in AGENTS.md.
-func AgentBlock(root string) string {
+func AgentBlock() string {
 	body, err := execute("agent", agentData{
 		Start:  bank.StartMarker,
 		End:    bank.EndMarker,
-		Prompt: PortablePrompt(root),
+		Prompt: PortablePrompt(),
 	})
 	if err != nil {
-		return bank.StartMarker + "\n" + PortablePrompt(root) + "\n" + bank.EndMarker
+		return bank.StartMarker + "\n" + PortablePrompt() + "\n" + bank.EndMarker
 	}
 	return body
 }
@@ -158,7 +150,7 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (D
 	if docs.Agent, err = execute("agent", agentData{
 		Start:   bank.StartMarker,
 		End:     bank.EndMarker,
-		Prompt:  PortablePrompt(root),
+		Prompt:  PortablePrompt(),
 		Handoff: HandoffBlock(st.LatestHandoff()),
 	}); err != nil {
 		return Docs{}, err
@@ -294,7 +286,7 @@ func wikiSessions(sessions []transcripts.Session) string {
 		if session.Commit != "" {
 			line += fmt.Sprintf(" · `%s`", session.Commit)
 			if session.CommitSubject != "" {
-				line += " " + clipRunes(session.CommitSubject, 60)
+				line += " " + clipRunes(transcripts.Redact(session.CommitSubject), 60)
 			}
 		}
 		lines = append(lines, line)
@@ -347,7 +339,7 @@ func indexPackages(snap project.Snapshot) string {
 		if path == "." {
 			path = "root"
 		}
-		lines = append(lines, fmt.Sprintf("- `%s` — %s", path, pkg.Purpose))
+		lines = append(lines, fmt.Sprintf("- `%s` — %s", path, transcripts.Redact(pkg.Purpose)))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -384,10 +376,10 @@ func indexGit(snap project.Snapshot) string {
 	}
 	var lines []string
 	if snap.Branch != "" {
-		lines = append(lines, "- Branch `"+snap.Branch+"`")
+		lines = append(lines, "- Branch `"+transcripts.Redact(snap.Branch)+"`")
 	}
 	for _, commit := range snap.Commits {
-		line := fmt.Sprintf("- `%s` %s", commit.Hash, commit.Subject)
+		line := fmt.Sprintf("- `%s` %s", commit.Hash, transcripts.Redact(commit.Subject))
 		if !commit.When.IsZero() {
 			line += " · " + commit.When.Format("2 Jan 2006")
 		}
@@ -510,7 +502,7 @@ func writeDigest(b *strings.Builder, session transcripts.Session) {
 	if session.Commit != "" {
 		fmt.Fprintf(b, "- Landed in: `%s`", session.Commit)
 		if session.CommitSubject != "" {
-			fmt.Fprintf(b, " %s", session.CommitSubject)
+			fmt.Fprintf(b, " %s", transcripts.Redact(session.CommitSubject))
 		}
 		b.WriteString("\n")
 	}
@@ -546,7 +538,7 @@ func sessionTitle(session transcripts.Session) string {
 	if session.Title == "" {
 		return "Untitled session"
 	}
-	return session.Title
+	return transcripts.Redact(session.Title)
 }
 
 func moreFiles(n int) string {

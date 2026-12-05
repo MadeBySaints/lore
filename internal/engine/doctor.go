@@ -71,7 +71,7 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		} else {
 			check("gitignore repair", "fail", err.Error())
 		}
-		if targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt(root)); err == nil {
+		if targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt()); err == nil {
 			for _, target := range targets {
 				report.Fixed = append(report.Fixed, target)
 			}
@@ -125,10 +125,24 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		}
 	}
 
-	if harness.ClaudeInstalled(root) {
-		check("Claude hooks", "ok", "SessionStart and lifecycle hooks installed")
-	} else {
+	events, commands := harness.ClaudeHookInfo(root)
+	switch {
+	case events == 0:
 		check("Claude hooks", "warn", "not installed; run `lore doctor --fix` or `lore init`")
+	case events < len(harness.ClaudeEvents()):
+		check("Claude hooks", "warn", fmt.Sprintf("%d of %d lifecycle hooks installed; run `lore doctor --fix`", events, len(harness.ClaudeEvents())))
+	default:
+		missing := []string{}
+		for _, command := range commands {
+			if _, err := os.Stat(command); err != nil {
+				missing = append(missing, command)
+			}
+		}
+		if len(missing) > 0 {
+			check("Claude hooks", "fail", "hook executable missing: "+strings.Join(missing, ", "))
+		} else {
+			check("Claude hooks", "ok", "all lifecycle hooks installed and runnable")
+		}
 	}
 	for _, mcp := range []struct {
 		name string

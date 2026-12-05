@@ -23,7 +23,11 @@ func TestInstallClaudeKeepsUnrelatedSettingsAndIsIdempotent(t *testing.T) {
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	changed, err := InstallClaude(root, `C:\Lore\lore.exe`)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := InstallClaude(root, exe)
 	if err != nil || !changed {
 		t.Fatalf("InstallClaude = %v, %v", changed, err)
 	}
@@ -58,7 +62,7 @@ func TestInstallClaudeKeepsUnrelatedSettingsAndIsIdempotent(t *testing.T) {
 	if !ClaudeInstalled(root) {
 		t.Fatal("ClaudeInstalled is false after install")
 	}
-	changed, err = InstallClaude(root, `C:\Lore\lore.exe`)
+	changed, err = InstallClaude(root, exe)
 	if err != nil || changed {
 		t.Fatalf("second install changed settings (%v, %v)", changed, err)
 	}

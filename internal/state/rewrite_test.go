@@ -42,6 +42,37 @@ func TestHandoffIsRedactedAndTheLatestWins(t *testing.T) {
 	}
 }
 
+func TestMergeKeepsTheSameIDFromTwoProviders(t *testing.T) {
+	base := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	s := &State{Version: Version, Sessions: []transcripts.Session{
+		{ID: "same", Source: "codex", Asked: []string{"codex work"}, Ended: base},
+		{ID: "same", Source: "claude-code", Asked: []string{"claude work"}, Ended: base.Add(time.Hour)},
+	}}
+	s.MergeSessions([]transcripts.Session{
+		{ID: "same", Source: "codex", Asked: []string{"updated codex"}, Ended: base.Add(2 * time.Hour)},
+	})
+	if len(s.Sessions) != 2 {
+		t.Fatalf("sessions = %+v, want both providers", s.Sessions)
+	}
+	if s.Sessions[0].Source != "codex" || s.Sessions[1].Source != "claude-code" {
+		t.Fatalf("sources = %+v", s.Sessions)
+	}
+}
+
+func TestMergePreservesCommitMetadataOnReRead(t *testing.T) {
+	base := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	s := &State{Version: Version, Sessions: []transcripts.Session{{
+		ID: "s1", Source: "codex", Asked: []string{"work"}, Ended: base,
+		Commit: "abc1234", CommitSubject: "Land the queue",
+	}}}
+	s.MergeSessions([]transcripts.Session{{
+		ID: "s1", Source: "codex", Asked: []string{"work again"}, Ended: base.Add(time.Hour), Records: 2,
+	}})
+	if len(s.Sessions) != 1 || s.Sessions[0].Commit != "abc1234" || s.Sessions[0].CommitSubject != "Land the queue" {
+		t.Fatalf("commit metadata was lost: %+v", s.Sessions)
+	}
+}
+
 func TestForgetSessionTombstonesAndCannotBeReadded(t *testing.T) {
 	base := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 	s := &State{Version: Version, Sessions: []transcripts.Session{

@@ -186,28 +186,35 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 // It runs at most every ten minutes, and only for sessions from the last seven
 // days, so the watcher does not shell out to git on every tick.
 func annotateCommits(root string, st *state.State, now time.Time) {
-	if !st.CommitScan.IsZero() && now.Sub(st.CommitScan) < 10*time.Minute {
-		return
-	}
-	st.CommitScan = now
 	horizon := now.AddDate(0, 0, -7)
 	var pending []int
+	needBackfill := false
 	for i, session := range st.Sessions {
+		if session.Commit != "" && session.CommitSubject == "" {
+			needBackfill = true
+		}
 		if session.Commit != "" || session.Ended.IsZero() || session.Ended.Before(horizon) || len(session.Files) == 0 {
 			continue
 		}
 		pending = append(pending, i)
 	}
-	if len(pending) == 0 {
+	if len(pending) == 0 && !needBackfill {
 		return
 	}
-	since := st.Sessions[pending[0]].Started
+	if !st.CommitScan.IsZero() && len(pending) == 0 && now.Sub(st.CommitScan) < 10*time.Minute {
+		return
+	}
+	st.CommitScan = now
+	since := time.Time{}
 	for _, i := range pending {
 		if started := st.Sessions[i].Started; !started.IsZero() && (since.IsZero() || started.Before(since)) {
 			since = started
 		}
 	}
-	commits := project.RecentCommits(root, since.Add(-time.Hour))
+	if len(pending) > 0 {
+		since = since.Add(-time.Hour)
+	}
+	commits := project.RecentCommits(root, since)
 	if len(commits) == 0 {
 		return
 	}
@@ -220,7 +227,7 @@ func annotateCommits(root string, st *state.State, now time.Time) {
 		session := &st.Sessions[i]
 		if session.Commit != "" && session.CommitSubject == "" {
 			if commit, ok := byHash[session.Commit]; ok {
-				session.CommitSubject = commit.Subject
+				session.CommitSubject = transcripts.Redact(commit.Subject)
 			}
 		}
 	}
@@ -228,13 +235,11 @@ func annotateCommits(root string, st *state.State, now time.Time) {
 		session := &st.Sessions[i]
 		files := session.Files
 		if len(session.Changed) > 0 {
-			// Prefer what the session changed: a file it only read says nothing
-			// about which commit landed its work.
 			files = session.Changed
 		}
 		if commit := project.MatchCommitInfo(session.Started, session.Ended, files, commits); commit != nil {
 			session.Commit = project.ShortHash(commit.Hash)
-			session.CommitSubject = commit.Subject
+			session.CommitSubject = transcripts.Redact(commit.Subject)
 		}
 	}
 }
@@ -326,7 +331,7 @@ func Install(root, exe string) (InstallResult, error) {
 	if err != nil {
 		return InstallResult{}, err
 	}
-	targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt(root))
+	targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt())
 	if err != nil {
 		return InstallResult{}, err
 	}

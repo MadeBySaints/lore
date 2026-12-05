@@ -158,16 +158,17 @@ func (s *State) Save(root string) error {
 func (s *State) MergeSessions(in []transcripts.Session) {
 	index := make(map[string]int, len(s.Sessions))
 	for i, old := range s.Sessions {
-		index[old.ID] = i
+		index[sessionKey(old.Source, old.ID)] = i
 	}
 	for _, fresh := range in {
 		if fresh.ID == "" || s.ForgotSession(fresh.Source, fresh.ID) {
 			continue
 		}
-		i, ok := index[fresh.ID]
+		key := sessionKey(fresh.Source, fresh.ID)
+		i, ok := index[key]
 		if !ok {
 			s.Sessions = append(s.Sessions, fresh)
-			index[fresh.ID] = len(s.Sessions) - 1
+			index[key] = len(s.Sessions) - 1
 			continue
 		}
 		old := s.Sessions[i]
@@ -176,6 +177,14 @@ func (s *State) MergeSessions(in []transcripts.Session) {
 		}
 		if !old.Started.IsZero() && (fresh.Started.IsZero() || old.Started.Before(fresh.Started)) {
 			fresh.Started = old.Started
+		}
+		// A re-read transcript does not know which commit landed its files;
+		// keep the link the state already earned instead of dropping it.
+		if fresh.Commit == "" {
+			fresh.Commit = old.Commit
+			fresh.CommitSubject = old.CommitSubject
+		} else if fresh.CommitSubject == "" && fresh.Commit == old.Commit {
+			fresh.CommitSubject = old.CommitSubject
 		}
 		s.Sessions[i] = fresh
 	}
@@ -306,6 +315,8 @@ func (s *State) ForgotSession(source, id string) bool {
 // ForgetSession removes a session digest and records a tombstone, so a later
 // transcript change cannot bring it back. It returns true when the tombstone is
 // new or a session was removed.
+func sessionKey(source, id string) string { return source + "\x00" + id }
+
 func (s *State) ForgetSession(source, id string, at time.Time) bool {
 	if source == "" || id == "" {
 		return false

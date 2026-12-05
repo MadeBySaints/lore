@@ -110,7 +110,11 @@ func TestPromptIsInjectedAtSessionStart(t *testing.T) {
 
 func TestInstallRegistersBothHarnesses(t *testing.T) {
 	root := demoProject(t)
-	result, err := Install(root, `C:\Lore\lore.exe`)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Install(root, exe)
 	if err != nil {
 		t.Fatal(err)
 	}

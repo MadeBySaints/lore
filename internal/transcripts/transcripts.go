@@ -85,11 +85,13 @@ type Diagnostics struct {
 	// was not, the engine keeps the last known Cloud count instead of resetting
 	// it to zero.
 	DesktopRead bool `json:"-"`
-	// Coverage counts the transcripts read per source and how many of them
-	// belong to this project, so a source that is being skipped is visible in
-	// `lore status` instead of looking empty. CoverageVersion is the stamp
-	// generation the census was built from; a change resets the totals rather
-	// than counting the full re-read twice.
+	// Coverage counts read events per source and how many of those reads belong
+	// to this project, so a source that is being skipped is visible in `lore
+	// status` instead of looking empty. A transcript is read when it is new or
+	// changes, so this is a read count, not a count of distinct conversations;
+	// a Desktop store that changes every sync can read the same threads again.
+	// CoverageVersion is the stamp generation the census was built from; a
+	// change resets the totals rather than counting the full re-read twice.
 	CoverageVersion string     `json:"coverageVersion,omitempty"`
 	Coverage        []Coverage `json:"coverage,omitempty"`
 }
@@ -102,10 +104,10 @@ type Coverage struct {
 	Other   int    `json:"other,omitempty"`
 }
 
-// AddCoverage sums the transcripts read per source. A transcript is read when
-// it is new or has changed, so the totals describe how much history sits in
-// each source instead of dropping to the handful of files this sync touched. A
-// source that read nothing keeps its previous numbers.
+// AddCoverage sums reads per source. A transcript is read when it is new or
+// has changed, so the totals describe read activity, not distinct sessions. A
+// source that read nothing keeps its previous numbers. Callers must label this
+// as reads rather than imply it is a session count.
 func AddCoverage(prev, fresh []Coverage) []Coverage {
 	out := append([]Coverage{}, prev...)
 	index := make(map[string]int, len(out))

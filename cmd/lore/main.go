@@ -579,7 +579,7 @@ func cmdStatus(args []string) {
 		if i > 0 {
 			label = "           "
 		}
-		line := fmt.Sprintf("%s%s: %d read, %d for this project", label, cov.Source, cov.Seen, cov.Matched)
+		line := fmt.Sprintf("%s%s: %d read(s), %d for this project", label, cov.Source, cov.Seen, cov.Matched)
 		if cov.Other > 0 {
 			line += fmt.Sprintf(", %d for other folders", cov.Other)
 		}

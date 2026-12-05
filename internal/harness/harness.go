@@ -10,10 +10,15 @@ import (
 	"path/filepath"
 	"strings"
 
+	"lore/internal/bank"
 	"lore/internal/fsutil"
 )
 
 var claudeEvents = []string{"SessionStart", "UserPromptSubmit", "Stop", "PreCompact", "SessionEnd"}
+
+// ClaudeEvents is the lifecycle set Lore manages. Doctor uses it to name a
+// partial install instead of only saying the hooks are off.
+func ClaudeEvents() []string { return append([]string{}, claudeEvents...) }
 
 func claudeSettings(root string) string {
 	return filepath.Join(root, ".claude", "settings.local.json")
@@ -210,7 +215,7 @@ func InstallInstructionTargets(root, body string) ([]string, error) {
 				}
 			}
 		}
-		didChange, err := setBlock(path, body)
+		didChange, err := bank.SetBlock(path, body)
 		if err != nil {
 			return changed, err
 		}
@@ -221,58 +226,57 @@ func InstallInstructionTargets(root, body string) ([]string, error) {
 	return changed, nil
 }
 
-// setBlock is the same marker merge the memory bank uses. Keeping it here lets
-// the instruction targets reuse the behavior without importing the bank's
-// project-specific paths.
-func setBlock(path, block string) (bool, error) {
-	block = strings.TrimSpace(block)
-	raw, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return false, err
-	}
-	text := string(raw)
-	startMarker := "<!-- lore:start -->"
-	endMarker := "<!-- lore:end -->"
-	var next string
-	if start := strings.Index(text, startMarker); start >= 0 {
-		if end := strings.Index(text[start:], endMarker); end >= 0 {
-			next = text[:start] + block + text[start+end+len(endMarker):]
-		} else {
-			next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
-		}
-	} else if strings.TrimSpace(text) == "" {
-		next = block + "\n"
-	} else {
-		next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
-	}
-	if next == text {
-		return false, nil
-	}
-	return true, fsutil.WriteString(path, next)
-}
-
-// ClaudeInstalled reports whether Lore's SessionStart hook is present.
-func ClaudeInstalled(root string) bool {
+// ClaudeHookInfo returns how many lifecycle events have a Lore handler and the
+// command paths those handlers name. Shape alone is not enough: a moved or
+// deleted executable must not look healthy.
+func ClaudeHookInfo(root string) (events int, commands []string) {
 	raw, err := os.ReadFile(claudeSettings(root))
 	if err != nil {
-		return false
+		return 0, nil
 	}
 	var settings map[string]any
 	if json.Unmarshal(raw, &settings) != nil {
-		return false
+		return 0, nil
 	}
 	hooks, _ := settings["hooks"].(map[string]any)
-	list, _ := hooks["SessionStart"].([]any)
-	for _, group := range list {
-		groupMap, _ := group.(map[string]any)
-		inner, _ := groupMap["hooks"].([]any)
-		for _, handler := range inner {
-			if isLoreHandler(handler) {
-				return true
+	for _, event := range claudeEvents {
+		list, _ := hooks[event].([]any)
+		found := false
+		for _, group := range list {
+			groupMap, _ := group.(map[string]any)
+			inner, _ := groupMap["hooks"].([]any)
+			for _, handler := range inner {
+				if !isLoreHandler(handler) {
+					continue
+				}
+				found = true
+				if handlerMap, ok := handler.(map[string]any); ok {
+					if command, _ := handlerMap["command"].(string); command != "" {
+						commands = append(commands, command)
+					}
+				}
 			}
 		}
+		if found {
+			events++
+		}
 	}
-	return false
+	return events, commands
+}
+
+// ClaudeInstalled reports whether every Lore lifecycle hook is present and its
+// executable still exists.
+func ClaudeInstalled(root string) bool {
+	events, commands := ClaudeHookInfo(root)
+	if events != len(claudeEvents) || len(commands) == 0 {
+		return false
+	}
+	for _, command := range commands {
+		if _, err := os.Stat(command); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // ClaudeMCPInstalled reports whether Lore's MCP server is in .mcp.json.

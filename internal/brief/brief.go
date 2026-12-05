@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"lore/internal/bank"
 	"lore/internal/render"
@@ -98,8 +99,14 @@ func trimTo(text string, limit int) string {
 	if i := strings.LastIndex(cut, "\n"); i > 0 {
 		return cut[:i]
 	}
-	// Do not split a multi-byte rune at the byte boundary.
-	for len(cut) > 0 && cut[len(cut)-1]&0xC0 == 0x80 {
+	// Do not split a multi-byte rune at the byte boundary. DecodeLastRune
+	// reports a leading byte that has no completed sequence as an error with
+	// size 1; strip that byte and try again.
+	for len(cut) > 0 {
+		_, size := utf8.DecodeLastRuneInString(cut)
+		if size > 1 || cut[len(cut)-1] < utf8.RuneSelf {
+			break
+		}
 		cut = cut[:len(cut)-1]
 	}
 	return cut
@@ -447,8 +454,17 @@ func writeHandoffHits(b *strings.Builder, st *state.State, q query, limit int) {
 	count := 0
 	for i := len(st.Handoffs) - 1; i >= 0 && count < limit; i-- {
 		h := st.Handoffs[i]
-		text := strings.Join(append([]string{h.Summary}, append(append(h.Next, h.Avoid...), h.Open...)...), "\n")
-		if !q.matches(text) {
+		if q.source != "" && !strings.EqualFold(h.Source, q.source) {
+			continue
+		}
+		if q.file != "" || (!q.after.IsZero() && h.At.Before(q.after)) {
+			continue
+		}
+		parts := []string{h.Summary}
+		parts = append(parts, h.Next...)
+		parts = append(parts, h.Avoid...)
+		parts = append(parts, h.Open...)
+		if !q.matches(strings.Join(parts, "\n")) {
 			continue
 		}
 		if count == 0 {
@@ -463,15 +479,22 @@ func writeHandoffHits(b *strings.Builder, st *state.State, q query, limit int) {
 }
 
 func writeNoteHits(b *strings.Builder, st *state.State, q query, limit int) {
+	if q.source != "" || q.file != "" {
+		return
+	}
 	count := 0
 	for i := len(st.Notes) - 1; i >= 0 && count < limit; i-- {
-		if !q.matches(st.Notes[i].Text) {
+		note := st.Notes[i]
+		if !q.after.IsZero() && note.At.Before(q.after) {
+			continue
+		}
+		if !q.matches(note.Text) {
 			continue
 		}
 		if count == 0 {
 			b.WriteString("## Notes\n\n")
 		}
-		fmt.Fprintf(b, "- %s — %s\n", st.Notes[i].At.Format("2 Jan 2006"), st.Notes[i].Text)
+		fmt.Fprintf(b, "- %s — %s\n", note.At.Format("2 Jan 2006"), note.Text)
 		count++
 	}
 	if count > 0 {
@@ -480,6 +503,9 @@ func writeNoteHits(b *strings.Builder, st *state.State, q query, limit int) {
 }
 
 func writeJournalHits(b *strings.Builder, root string, q query, limit int) {
+	if q.source != "" || q.file != "" || !q.after.IsZero() {
+		return
+	}
 	raw, err := os.ReadFile(bank.JournalPath(root))
 	if err != nil {
 		return
@@ -505,6 +531,9 @@ func writeJournalHits(b *strings.Builder, root string, q query, limit int) {
 }
 
 func writeFileHits(b *strings.Builder, root string, q query, limit int) {
+	if q.source != "" || q.file != "" || !q.after.IsZero() {
+		return
+	}
 	count := 0
 	for _, name := range bank.Files {
 		raw, err := os.ReadFile(filepath.Join(root, name))
