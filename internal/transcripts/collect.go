@@ -1,9 +1,10 @@
 package transcripts
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // source is one provider's transcript store. Each implementation lives in its
@@ -16,12 +17,14 @@ type source interface {
 // allSources is also the order `lore status` reports coverage in.
 var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, desktopSource{}}
 
-// stampVersion namespaces the cached stamps. Bumping it makes every transcript
-// be read once more, which is how existing projects pick up a change to the
-// digest rules (redaction, the rolling asked slot, Cloud diagnostics, the
-// changed/read split, worktree ownership). Old keys fall out of the state
-// because Sync replaces the map with what it visited.
-const stampVersion = "d3:"
+// StampVersion namespaces the cached stamps and the coverage census. Bumping it
+// makes every transcript be read once more, which is how existing projects pick
+// up a change to the digest rules (redaction, command wrappers, the rolling
+// asked slot, Cloud diagnostics, the changed/read split, worktree ownership).
+// Old keys fall out of the state because Sync replaces the map with what it
+// visited, and the coverage totals restart instead of double-counting the
+// full re-read.
+const StampVersion = "d5:"
 
 type collector struct {
 	root  string
@@ -36,6 +39,36 @@ type collector struct {
 	coverOrder      []string
 	worktrees       []string
 	worktreesLoaded bool
+}
+
+// storeError records a store that could not be read. A missing store is normal
+// (the agent may not be installed), so only a real read failure is an issue.
+func (c *collector) storeError(source, path string, err error) {
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	c.issue(fmt.Sprintf("%s store %s: %v", source, path, err))
+}
+
+// readDir lists a store directory. It stats first because on Windows reading a
+// path that is a file can look like a missing directory, which would turn a
+// broken store back into a silent empty one.
+func (c *collector) readDir(source, path string) []os.DirEntry {
+	info, err := os.Stat(path)
+	if err != nil {
+		c.storeError(source, path, err)
+		return nil
+	}
+	if !info.IsDir() {
+		c.issue(fmt.Sprintf("%s store %s is not a directory", source, path))
+		return nil
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		c.storeError(source, path, err)
+		return nil
+	}
+	return entries
 }
 
 // issue records one unreadable store, keeping the list short and deduplicated
@@ -105,7 +138,7 @@ func (c *collector) visit(path, source string, parse func(string, string) (Sessi
 		return
 	}
 	stamp := Stamp{Size: info.Size(), Mod: info.ModTime().UnixNano()}
-	key := stampVersion + path
+	key := StampVersion + path
 	c.seen[key] = stamp
 	if prev, ok := c.known[key]; ok && prev == stamp {
 		return
@@ -123,20 +156,4 @@ func countFiles(paths []string, limit int) []string {
 		return paths[:limit]
 	}
 	return paths
-}
-
-// jsonlFiles lists the .jsonl files directly inside dir.
-func jsonlFiles(dir string) []string {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil
-	}
-	var files []string
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jsonl") {
-			continue
-		}
-		files = append(files, filepath.Join(dir, entry.Name()))
-	}
-	return files
 }

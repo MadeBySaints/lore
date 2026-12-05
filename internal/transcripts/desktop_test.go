@@ -199,8 +199,8 @@ func TestCollectReadsLegacyFreebuffDesktopStore(t *testing.T) {
 	if len(sessions) != 1 || sessions[0].ID != "legacy-thread" {
 		t.Fatalf("got %+v, want the legacy store's thread", sessions)
 	}
-	if diag.Scanned != 1 {
-		t.Fatalf("scanned = %d, want the legacy store counted", diag.Scanned)
+	if !diag.DesktopRead {
+		t.Fatal("the legacy store was not recorded as read")
 	}
 }
 

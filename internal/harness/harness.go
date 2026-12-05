@@ -23,6 +23,10 @@ func freebuffConfig(root string) string {
 	return filepath.Join(root, ".agents", "mcp.json")
 }
 
+func claudeMCPConfig(root string) string {
+	return filepath.Join(root, ".mcp.json")
+}
+
 // InstallClaude merges Lore's hooks into .claude/settings.local.json, keeping
 // every unrelated hook and setting. It replaces earlier Lore hooks in place.
 func InstallClaude(root, exe string) (bool, error) {
@@ -107,10 +111,20 @@ func isLoreHandler(value any) bool {
 	return strings.HasPrefix(status, "Lore")
 }
 
+// InstallClaudeMCP registers Lore's MCP server in the project .mcp.json, which
+// Claude Code reads. Without it the session prompt names lore_context and
+// lore_search but Claude has no way to call them. Existing servers are kept.
+func InstallClaudeMCP(root, exe string) (bool, error) {
+	return installMCPServer(claudeMCPConfig(root), root, exe)
+}
+
 // InstallFreebuff registers Lore's MCP server in .agents/mcp.json, the
 // project file Freebuff reads for MCP servers. Existing servers are kept.
 func InstallFreebuff(root, exe string) (bool, error) {
-	path := freebuffConfig(root)
+	return installMCPServer(freebuffConfig(root), root, exe)
+}
+
+func installMCPServer(path, root, exe string) (bool, error) {
 	config := map[string]any{}
 	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(raw)) > 0 {
 		dec := json.NewDecoder(bytes.NewReader(raw))
@@ -144,7 +158,7 @@ func InstallFreebuff(root, exe string) (bool, error) {
 // version control without touching the rest of the file.
 func EnsureGitignore(root string) (bool, error) {
 	path := filepath.Join(root, ".gitignore")
-	block := "# lore:start\n/.lore/\n.claude/settings.local.json\n/.agents/mcp.json\n# lore:end"
+	block := "# lore:start\n/.lore/\n.claude/settings.local.json\n/.mcp.json\n/.agents/mcp.json\n# lore:end"
 	raw, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return false, err
@@ -190,9 +204,18 @@ func ClaudeInstalled(root string) bool {
 	return false
 }
 
+// ClaudeMCPInstalled reports whether Lore's MCP server is in .mcp.json.
+func ClaudeMCPInstalled(root string) bool {
+	return mcpInstalled(claudeMCPConfig(root))
+}
+
 // FreebuffInstalled reports whether Lore's MCP server is registered.
 func FreebuffInstalled(root string) bool {
-	raw, err := os.ReadFile(freebuffConfig(root))
+	return mcpInstalled(freebuffConfig(root))
+}
+
+func mcpInstalled(path string) bool {
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return false
 	}

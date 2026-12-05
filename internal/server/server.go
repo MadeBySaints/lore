@@ -109,9 +109,13 @@ func (s *Server) watch(root string, stop chan struct{}) {
 		case <-ticker.C:
 			result, err := engine.Sync(root, time.Now())
 			s.mu.Lock()
-			if err != nil {
+			switch {
+			case err != nil:
 				s.lastErr = err.Error()
-			} else {
+			case result.Skipped:
+				// Another process is writing; keep the last good snapshot rather
+				// than replacing it with a zero-value result.
+			default:
 				s.lastErr = ""
 				s.last = result
 			}
@@ -265,6 +269,15 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	result, err := engine.Sync(root, time.Now())
 	if err != nil {
 		writeJSON(w, map[string]any{"error": err.Error()})
+		return
+	}
+	if result.Skipped {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusConflict)
+		writeJSON(w, map[string]any{
+			"error":   "Another Lore process is writing this project; try again in a moment.",
+			"skipped": true,
+		})
 		return
 	}
 	s.mu.Lock()

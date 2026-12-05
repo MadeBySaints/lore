@@ -186,6 +186,9 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 		if err != nil {
 			return text("Lore could not sync: " + err.Error()), nil
 		}
+		if result.Skipped {
+			return text("Lore is already syncing this project; try again in a moment."), nil
+		}
 		return text(fmt.Sprintf("Synced %s: %d sessions, %d notes, %d files.", root, result.Sessions, result.Notes, result.Files)), nil
 	default:
 		return nil, &rpcError{Code: -32602, Message: "unknown tool " + params.Name}

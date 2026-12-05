@@ -15,16 +15,21 @@ type claudeSource struct{}
 func (claudeSource) Name() string { return "claude-code" }
 
 func (claudeSource) Collect(c *collector) {
-	dirs, err := os.ReadDir(claudeRoot())
-	if err != nil {
-		return
-	}
+	root := claudeRoot()
+	dirs := c.readDir("Claude Code", root)
 	var files []string
 	for _, dir := range dirs {
 		if !dir.IsDir() {
 			continue
 		}
-		files = append(files, jsonlFiles(filepath.Join(claudeRoot(), dir.Name()))...)
+		dirPath := filepath.Join(root, dir.Name())
+		entries := c.readDir("Claude Code", dirPath)
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jsonl") {
+				continue
+			}
+			files = append(files, filepath.Join(dirPath, entry.Name()))
+		}
 		if len(files) > 1500 {
 			break
 		}

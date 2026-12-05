@@ -148,13 +148,16 @@ func (s *State) MergeSessions(in []transcripts.Session) {
 }
 
 // AddNote records a note once. It returns false for an empty or duplicate note.
+// The text is redacted before it is stored: wiki.md is committed, and a note is
+// the most likely place for a pasted credential to reach it.
 func (s *State) AddNote(text string, at time.Time) bool {
-	text = strings.Join(strings.Fields(text), " ")
+	text = transcripts.Redact(strings.Join(strings.Fields(text), " "))
 	if text == "" {
 		return false
 	}
-	if len(text) > 600 {
-		text = strings.TrimSpace(text[:597]) + "..."
+	// Clip by runes, not bytes, so a multi-byte character is never split.
+	if runes := []rune(text); len(runes) > 600 {
+		text = strings.TrimSpace(string(runes[:597])) + "..."
 	}
 	for _, n := range s.Notes {
 		if strings.EqualFold(n.Text, text) {

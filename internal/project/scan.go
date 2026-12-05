@@ -61,6 +61,7 @@ var skipExt = map[string]bool{
 	".class": true, ".jar": true, ".woff": true, ".woff2": true, ".ttf": true, ".otf": true,
 	".mp4": true, ".mov": true, ".mp3": true, ".wav": true, ".sqlite": true, ".db": true,
 	".bin": true, ".iso": true, ".msi": true, ".pkg": true, ".zipx": true, ".lockb": true,
+	".syso": true,
 }
 
 var languageByExt = map[string]string{
@@ -99,12 +100,17 @@ func Scan(root string) (Snapshot, error) {
 			if path != root && skipDirs[d.Name()] {
 				return fs.SkipDir
 			}
-			if path != root && strings.HasPrefix(d.Name(), ".") && d.Name() != ".github" && d.Name() != ".agents" {
+			if path != root && strings.HasPrefix(d.Name(), ".") && d.Name() != ".github" {
 				return fs.SkipDir
 			}
 			return nil
 		}
 		if !d.Type().IsRegular() {
+			return nil
+		}
+		// Local agent configuration is not project source; it is gitignored and
+		// would otherwise move the file count on every install.
+		if rel == ".mcp.json" {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(d.Name()))

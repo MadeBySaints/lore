@@ -134,6 +134,55 @@ func TestCleanDropsInjectedContext(t *testing.T) {
 	if ignorable("Add a hook for Freebuff") {
 		t.Fatal("a real request was ignored")
 	}
+	if !ignorable("<command-args></command-args>") {
+		t.Fatal("an empty command wrapper should be ignored as evidence")
+	}
+}
+
+func TestClaudeCommandWrapperDoesNotBecomeATitle(t *testing.T) {
+	root := t.TempDir()
+	claude, _, _ := isolateTranscripts(t)
+	writeLines(t, filepath.Join(claude, "-commands", "commands.jsonl"),
+		`{"type":"user","sessionId":"cmd-1","timestamp":"2026-11-29T09:00:00Z","cwd":"`+slash(root)+`","message":{"role":"user","content":"<command-name>/review</command-name>\n<command-args></command-args>"}}`,
+		`{"type":"assistant","sessionId":"cmd-1","timestamp":"2026-11-29T09:01:00Z","cwd":"`+slash(root)+`","message":{"role":"assistant","content":"Ready."}}`,
+		`{"type":"user","sessionId":"cmd-1","timestamp":"2026-11-29T09:02:00Z","cwd":"`+slash(root)+`","message":{"role":"user","content":"<command-args>audit the hooks</command-args>"}}`,
+		`{"type":"assistant","sessionId":"cmd-1","timestamp":"2026-11-29T09:03:00Z","cwd":"`+slash(root)+`","message":{"role":"assistant","content":"Audited the hooks."}}`,
+	)
+
+	sessions, _, _ := Collect(root, nil)
+	if len(sessions) != 1 {
+		t.Fatalf("sessions = %+v", sessions)
+	}
+	session := sessions[0]
+	if session.Title != "audit the hooks" {
+		t.Fatalf("title = %q, want the command arguments", session.Title)
+	}
+	if len(session.Asked) != 1 || session.Asked[0] != "audit the hooks" {
+		t.Fatalf("asked = %v, want only the real command argument", session.Asked)
+	}
+}
+
+func TestUnreadableStoresAreReported(t *testing.T) {
+	root := t.TempDir()
+	blocked := func(name string) string {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte("not a directory"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	t.Setenv("LORE_CLAUDE_DIR", blocked("claude"))
+	t.Setenv("LORE_CODEX_DIR", blocked("codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", blocked("freebuff"))
+	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+
+	_, _, diag := Collect(root, nil)
+	joined := strings.Join(diag.Issues, "\n")
+	for _, source := range []string{"Claude Code store", "Codex store", "Freebuff CLI store"} {
+		if !strings.Contains(joined, source) {
+			t.Fatalf("unreadable %s was silent: %+v", source, diag.Issues)
+		}
+	}
 }
 
 func slash(path string) string {
@@ -346,7 +395,7 @@ func TestFreebuffIgnoresOtherProjectsAndUnreadableChats(t *testing.T) {
 	if len(sessions) != 0 {
 		t.Fatalf("got sessions from other projects or broken files: %+v", sessions)
 	}
-	if _, ok := seen[stampVersion+broken]; !ok {
+	if _, ok := seen[StampVersion+broken]; !ok {
 		t.Fatal("the unreadable chat was not stamped, so it would be retried forever")
 	}
 }

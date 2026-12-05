@@ -41,14 +41,18 @@ func desktopRoot() string {
 // desktop reads the project's in-project store and any matching legacy store.
 func (c *collector) desktop() {
 	inProject := filepath.Join(c.root, ".freebuff", desktopFile)
-	if info, err := os.Stat(inProject); err == nil && !info.IsDir() {
-		c.visitDesktop(inProject)
+	if info, err := os.Stat(inProject); err == nil {
+		if info.IsDir() {
+			c.issue(fmt.Sprintf("%s is a directory, not a SQLite store", inProject))
+		} else {
+			c.visitDesktop(inProject)
+		}
+	} else if !os.IsNotExist(err) {
+		c.issue(fmt.Sprintf("%s: %v", inProject, err))
 	}
 
-	projects, err := os.ReadDir(filepath.Join(desktopRoot(), "projects"))
-	if err != nil {
-		return
-	}
+	legacy := filepath.Join(desktopRoot(), "projects")
+	projects := c.readDir("Freebuff Desktop", legacy)
 	for _, dir := range projects {
 		if !dir.IsDir() {
 			continue
@@ -83,7 +87,7 @@ func (c *collector) desktopProject(path string) bool {
 
 func (c *collector) visitDesktop(path string) {
 	stamp := desktopStamp(path)
-	key := stampVersion + path
+	key := StampVersion + path
 	if prev, ok := c.known[key]; ok && prev == stamp {
 		return
 	}
@@ -97,7 +101,7 @@ func (c *collector) visitDesktop(path string) {
 	}
 	c.seen[key] = stamp
 	c.coverMatched(desktopSourceName)
-	c.diag.Scanned++
+	c.diag.DesktopRead = true
 	c.diag.CloudOnly += cloud
 	c.out = append(c.out, sessions...)
 }

@@ -3,6 +3,7 @@ package transcripts
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,9 +16,23 @@ type codexSource struct{}
 func (codexSource) Name() string { return "codex" }
 
 func (codexSource) Collect(c *collector) {
+	root := codexRoot()
+	info, err := os.Stat(root)
+	if err != nil {
+		c.storeError("Codex", root, err)
+		return
+	}
+	if !info.IsDir() {
+		c.storeError("Codex", root, fmt.Errorf("not a directory"))
+		return
+	}
 	var files []string
-	filepath.WalkDir(codexRoot(), func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".jsonl") {
+	walkErr := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			c.storeError("Codex", path, err)
+			return nil
+		}
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".jsonl") {
 			return nil
 		}
 		files = append(files, path)
@@ -26,6 +41,9 @@ func (codexSource) Collect(c *collector) {
 		}
 		return nil
 	})
+	if walkErr != nil {
+		c.storeError("Codex", root, walkErr)
+	}
 	for _, path := range files {
 		c.visit(path, "codex", c.parseCodex)
 	}

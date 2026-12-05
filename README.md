@@ -17,7 +17,7 @@ Full session digests live in `.lore/journal.md`. `.lore/` is gitignored, so the 
 Lore is one Go binary with no runtime dependencies, no account and no network call.
 
 - **One executable.** The CLI, the Claude Code hook, the MCP stdio server, the watcher and the dashboard are the same file, so a hook can invoke an absolute path that is guaranteed to exist.
-- **Templates, not string building.** Every generated Markdown document comes from `internal/render/templates/*.tmpl`; the data is built in Go and the exact bytes are locked by golden tests in `internal/render/testdata`.
+- **One renderer.** Every generated document is assembled in `internal/render`: `templates/*.tmpl` hold its structure and prose, small Go helpers format the lists and digests, and the exact bytes are locked by golden tests in `internal/render/testdata`.
 - **One reader per provider.** Claude Code, Codex, Freebuff CLI and Freebuff Desktop each live in their own file behind a small `source` seam in `internal/transcripts`, so adding an agent does not touch the others.
 - **A versioned state file.** `.lore/state.json` records a schema version. An older file is migrated and copied to `state.json.bak` before it is rewritten; a file from a newer Lore is refused instead of overwritten, because it may hold notes this build cannot see.
 - **The dashboard is embedded.** `internal/server/web` holds the markup, stylesheet and script; `go:embed` puts them in the binary, and the page is served from the loopback server only.
@@ -63,11 +63,11 @@ From a terminal:
 ./build/lore status --project /absolute/path/to/project
 ```
 
-`init` creates the memory files, installs the Claude Code hooks, adds Lore's MCP entry for Freebuff, adds the local bookkeeping to `.gitignore`, and runs the first sync. It preserves existing instructions and unrelated hooks.
+`init` creates the memory files, installs the Claude Code hooks, registers Lore's MCP server for Claude Code (`.mcp.json`) and Freebuff (`.agents/mcp.json`), adds the local bookkeeping to `.gitignore`, and runs the first sync. It preserves existing instructions, unrelated hooks and other MCP servers.
 
 ## Agents
 
-**Claude Code.** Lore merges five hooks into the project's `.claude/settings.local.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact` and `SessionEnd`. They use exec form (absolute executable plus an argument array), so no shell quoting is involved. `SessionStart` returns a short note naming the three files and how to use them; every other hook starts a detached `lore sync` so the session never waits. Existing settings and unrelated hooks are kept.
+**Claude Code.** Lore merges five hooks into the project's `.claude/settings.local.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact` and `SessionEnd`. They use exec form (absolute executable plus an argument array), so no shell quoting is involved. `SessionStart` returns a short note naming the three files and how to use them; every other hook starts a detached `lore sync` so the session never waits. Existing settings and unrelated hooks are kept. Lore also registers its MCP server in the project `.mcp.json`, so Claude Code can call `lore_context`, `lore_remember`, `lore_search` and `lore_sync` instead of only reading the prompt. That file is gitignored because it names this machine's executable and project path.
 
 **Freebuff.** Freebuff has no lifecycle hook file. Lore therefore injects the prompt the way Freebuff reads one: through the managed block in `AGENTS.md`, which it loads when a chat starts. Lore also registers an MCP server in `.agents/mcp.json`, exposing `lore_context`, `lore_remember`, `lore_search` and `lore_sync`. Freebuff Desktop asks for approval the first time a project runs `.agents` servers.
 
@@ -77,12 +77,12 @@ From a terminal:
 
 - Claude Code transcripts: `~/.claude/projects/**/*.jsonl`, filtered by each record's `cwd`.
 - Codex rollouts: `~/.codex/sessions/**/*.jsonl`, filtered by `session_meta.cwd`.
-- Freebuff CLI chats: `~/.config/manicode/projects/<folder>/chats/*/chat-messages.json`.
+- Freebuff CLI chats: `~/.config/manicode/projects/<folder>/chats/*/chat-messages.json`. The store is keyed by the project folder name, so two projects with the same folder name share one store; Lore cannot tell those chats apart.
 - Freebuff Desktop chats: `<project>/.freebuff/desktop-v2.db`, or the older `~/.config/freebuff-desktop/projects/<slug>/desktop-v2.db`. Only locally executed threads are read; a Cloud chat keeps a thread row but no messages, because its transcript lives on Freebuff's servers.
 
 `LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`, `LORE_FREEBUFF_DIR` and `LORE_FREEBUFF_DESKTOP_DIR` override those roots (tests use temporary ones). Files whose size and modification time have not changed are not read again. Tool-only records, injected context, command wrappers and Lore's own prompt are skipped. A digest keeps the first three prompts and the latest, the last assistant text, the model and the files touched; when the project is a git repository, recent sessions are linked to the commit that landed their files.
 
-Every digest passes a credential scrub before it is written: API keys, tokens, private keys and `password=`/`token=` assignments become `[redacted]`. Digests are kept for the whole project history in `.lore/journal.md`: `wiki.md` shows the newest headlines, and `lore_search` can still find the rest.
+Every digest and every note passes a credential scrub before it is written: API keys, tokens, private keys and `password=`/`token=` assignments become `[redacted]`. Digests are kept for the whole project history in `.lore/journal.md`: `wiki.md` shows the newest headlines, and `lore_search` can still find the rest.
 
 ## Commands
 

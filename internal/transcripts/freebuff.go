@@ -15,19 +15,14 @@ func (freebuffSource) Name() string { return "freebuff" }
 
 func (freebuffSource) Collect(c *collector) {
 	base := freebuffRoot()
-	dirs, err := os.ReadDir(base)
-	if err != nil {
-		return
-	}
+	dirs := c.readDir("Freebuff CLI", base)
 	project := filepath.Base(c.root)
 	for _, dir := range dirs {
 		if !dir.IsDir() || !strings.EqualFold(dir.Name(), project) {
 			continue
 		}
-		chats, err := os.ReadDir(filepath.Join(base, dir.Name(), "chats"))
-		if err != nil {
-			continue
-		}
+		chatsDir := filepath.Join(base, dir.Name(), "chats")
+		chats := c.readDir("Freebuff CLI", chatsDir)
 		for _, chat := range chats {
 			if !chat.IsDir() {
 				continue

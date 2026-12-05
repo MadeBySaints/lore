@@ -35,6 +35,8 @@ function markdown(src) {
   let list = false, code = false, fence = [];
   const closeList = () => { if (list) { out.push("</ul>"); list = false; } };
   for (const raw of lines) {
+    // Lore's managed-block markers are bookkeeping, not prose.
+    if (/^\s*<!--.*-->\s*$/.test(raw)) continue;
     if (raw.trim().startsWith("```")) {
       if (code) { out.push("<pre><code>" + esc(fence.join("\n")) + "</code></pre>"); fence = []; code = false; }
       else { closeList(); code = true; }
@@ -113,7 +115,8 @@ function render() {
     '<div class="panel"><div class="tabs">' + tabs + '</div><div class="doc" id="doc"></div></div>' +
     '<div class="composer"><input id="note" placeholder="Record a decision, fact or gotcha in wiki.md…" onkeydown="if(event.key===\'Enter\')addNote()">' +
     '<button class="btn" onclick="addNote()">Remember</button></div>' +
-    '<footer>Claude hooks: ' + (status.claude ? "on" : "off") + ' · Freebuff MCP: ' + (status.freebuff ? "on" : "off") +
+    '<footer>Claude hooks: ' + (status.claude ? "on" : "off") + ' · Claude MCP: ' + (status.claudeMCP ? "on" : "off") +
+    ' · Freebuff MCP: ' + (status.freebuff ? "on" : "off") +
     ' · watching every 30s' + (data.watching ? "" : " (paused)") + '</footer>';
   document.getElementById("doc").innerHTML = markdown(state.doc) || '<p><em>Empty.</em></p>';
   if (!state.doc) openProject(state.file);

@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"lore/internal/transcripts"
 )
@@ -100,6 +102,28 @@ func TestLoadRefusesAFileFromANewerLore(t *testing.T) {
 	}
 	if string(raw) != newer {
 		t.Fatal("the newer state file was rewritten")
+	}
+}
+
+func TestAddNoteRedactsCredentialsAndKeepsTextValid(t *testing.T) {
+	s := &State{Version: Version}
+	if !s.AddNote("token=abcdefghijklmnop12345 is the deploy token", time.Now()) {
+		t.Fatal("note was not recorded")
+	}
+	if strings.Contains(s.Notes[0].Text, "abcdefghijklmnop12345") || !strings.Contains(s.Notes[0].Text, "[redacted]") {
+		t.Fatalf("note was stored unredacted: %q", s.Notes[0].Text)
+	}
+
+	long := strings.Repeat("é", 700)
+	if !s.AddNote(long, time.Now()) {
+		t.Fatal("long note was not recorded")
+	}
+	clipped := s.Notes[1].Text
+	if !utf8.ValidString(clipped) {
+		t.Fatalf("clipping split a multi-byte character: %q", clipped)
+	}
+	if runes := []rune(clipped); len(runes) > 600 {
+		t.Fatalf("clipped note has %d runes, want at most 600", len(runes))
 	}
 }
 

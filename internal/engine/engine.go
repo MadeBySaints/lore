@@ -43,6 +43,7 @@ type Result struct {
 type InstallResult struct {
 	Result
 	ClaudeHooks bool `json:"claudeHooks"`
+	ClaudeMCP   bool `json:"claudeMCP"`
 	FreebuffMCP bool `json:"freebuffMCP"`
 	Gitignore   bool `json:"gitignore"`
 }
@@ -58,6 +59,7 @@ type Status struct {
 	Notes     int                    `json:"notes"`
 	LastSync  time.Time              `json:"lastSync"`
 	Claude    bool                   `json:"claude"`
+	ClaudeMCP bool                   `json:"claudeMCP"`
 	Freebuff  bool                   `json:"freebuff"`
 	CloudOnly int                    `json:"cloudOnly,omitempty"`
 	Issues    []string               `json:"issues,omitempty"`
@@ -105,13 +107,21 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 	// Coverage accumulates: a transcript is counted when it is read, and a
 	// stamped one is not read again, so the totals stay a census of each
 	// source instead of dropping to the few files this sync happened to touch.
-	coverage := transcripts.AddCoverage(st.Diagnostics.Coverage, diag.Coverage)
-	if diag.Scanned > 0 || len(diag.Issues) > 0 {
-		diag.Coverage = coverage
-		st.Diagnostics = diag
-	} else {
-		st.Diagnostics.Coverage = coverage
+	// A stamp-version change forces a full re-read, so the census restarts
+	// instead of counting every transcript a second time. Issues are replaced
+	// every run, so a repaired store stops being reported.
+	previousCoverage := st.Diagnostics.Coverage
+	if st.Diagnostics.CoverageVersion != transcripts.StampVersion {
+		previousCoverage = nil
 	}
+	diag.CoverageVersion = transcripts.StampVersion
+	diag.Coverage = transcripts.AddCoverage(previousCoverage, diag.Coverage)
+	if !diag.DesktopRead {
+		// The Desktop store was not parsed this run; its Cloud count still
+		// describes the last successful read.
+		diag.CloudOnly = st.Diagnostics.CloudOnly
+	}
+	st.Diagnostics = diag
 	st.MergeSessions(sessions)
 	annotateCommits(root, st, now)
 
@@ -220,6 +230,10 @@ func Install(root, exe string) (InstallResult, error) {
 	if err != nil {
 		return InstallResult{}, err
 	}
+	claudeMCPChanged, err := harness.InstallClaudeMCP(root, exe)
+	if err != nil {
+		return InstallResult{}, err
+	}
 	freebuffChanged, err := harness.InstallFreebuff(root, exe)
 	if err != nil {
 		return InstallResult{}, err
@@ -236,6 +250,7 @@ func Install(root, exe string) (InstallResult, error) {
 	return InstallResult{
 		Result:      result,
 		ClaudeHooks: claudeChanged || harness.ClaudeInstalled(root),
+		ClaudeMCP:   claudeMCPChanged || harness.ClaudeMCPInstalled(root),
 		FreebuffMCP: freebuffChanged || harness.FreebuffInstalled(root),
 		Gitignore:   gitChanged,
 	}, nil
@@ -278,13 +293,14 @@ func Inspect(root string) (Status, error) {
 	}
 	root = resolved
 	status := Status{
-		Root:     root,
-		Name:     bank.Name(root),
-		Agents:   bank.Exists(root, bank.AgentsFile),
-		Wiki:     bank.Exists(root, bank.WikiFile),
-		Index:    bank.Exists(root, bank.IndexFile),
-		Claude:   harness.ClaudeInstalled(root),
-		Freebuff: harness.FreebuffInstalled(root),
+		Root:      root,
+		Name:      bank.Name(root),
+		Agents:    bank.Exists(root, bank.AgentsFile),
+		Wiki:      bank.Exists(root, bank.WikiFile),
+		Index:     bank.Exists(root, bank.IndexFile),
+		Claude:    harness.ClaudeInstalled(root),
+		ClaudeMCP: harness.ClaudeMCPInstalled(root),
+		Freebuff:  harness.FreebuffInstalled(root),
 	}
 	st, err := state.Load(root)
 	if err != nil {

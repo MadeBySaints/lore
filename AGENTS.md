@@ -8,7 +8,7 @@ Lore keeps this project's memory in these files:
 
 Read the first two before planning; they are kept short. The full session history is in C:\Users\hunsi\Desktop\Lore\.lore\journal.md, which `lore_search` (given a topic) reads and `lore_context mode=recent` summarises.
 
-Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with `lore remember "<decision>" --project "C:\Users\hunsi\Desktop\Lore"`. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
+Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with the `lore_remember` tool, or `lore remember "<decision>" --project "C:\Users\hunsi\Desktop\Lore"` from a terminal. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
 
 <!-- lore:end -->
 
@@ -25,9 +25,9 @@ watcher and the dashboard are subcommands of the same executable.
 - `internal/bank`: owns `AGENTS.md`, `wiki.md` and `index.md`; creates missing
   files and replaces only the text between `<!-- lore:start -->` and
   `<!-- lore:end -->`.
-- `internal/render`: every generated document. Prose lives in
-  `templates/*.tmpl`; `render.Bank` builds the data and returns the four
-  documents. `testdata/*.golden` locks the exact bytes.
+- `internal/render`: assembles every generated document. `templates/*.tmpl`
+  hold its structure and prose; `render.Bank` builds the data and returns the
+  four documents. `testdata/*.golden` locks the exact bytes.
 - `internal/engine`: sync, note recording, install, hook handling, status, and
   linking a session to the commit that landed its files.
 - `internal/transcripts`: one file per provider behind the `source` seam in
@@ -35,7 +35,8 @@ watcher and the dashboard are subcommands of the same executable.
   decoding, redaction, ownership and digest rules sit beside them.
 - `internal/state`: the versioned `.lore/state.json`, migrations and the
   backup kept before rewriting an older file.
-- `internal/harness`: the Claude Code hook merge and Freebuff `.agents/mcp.json`.
+- `internal/harness`: the Claude Code hook merge and both MCP registrations
+  (`.mcp.json` for Claude Code, `.agents/mcp.json` for Freebuff).
 - `internal/mcp`: stdio tools (`lore_context`, `lore_remember`, `lore_search`,
   `lore_sync`).
 - `internal/server` and `web/`: the loopback dashboard. `web/index.html`,
@@ -63,7 +64,7 @@ change to wording or layout belongs in a template, followed by
 
 - Never rewrite user text outside the lore markers.
 - Keep hooks in exec form with an absolute executable; preserve unrelated hooks
-  and MCP servers.
+  and MCP servers, including a project `.mcp.json` the user already owns.
 - Keep the dashboard loopback-only and refuse cross-origin writes.
 - Never read a provider transcript that is not for this project. A transcript
   belongs here when its working directory is the project, a folder below it, or

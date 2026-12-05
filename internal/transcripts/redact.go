@@ -8,6 +8,9 @@ import (
 // clean strips injected context, redacts credentials and collapses whitespace
 // before any text can enter a digest.
 func clean(text string) string {
+	// Slash commands wrap their arguments in this tag. Keep the arguments but
+	// drop the wrapper, so a command invocation does not become a session title.
+	text = strings.NewReplacer("<command-args>", " ", "</command-args>", " ").Replace(text)
 	for _, tag := range []string{"system-reminder", "local-command-caveat", "command-name", "command-message", "local-command-stdout", "environment_context", "user_instructions"} {
 		text = stripTag(text, tag)
 	}
@@ -23,15 +26,29 @@ func clean(text string) string {
 	return redact(strings.Join(strings.Fields(strings.Join(kept, " ")), " "))
 }
 
-// Redaction is applied to every digest that reaches wiki.md and index.md. Those
-// files are committed and read by every agent, while the provider's transcript
-// is not, so a credential pasted into a chat must not be copied into them.
+// Redact removes credentials from text that is about to reach a committed file.
+// Session digests pass through clean; a note someone asked Lore to keep is
+// redacted here as well, because the note path is the one most likely to carry
+// a pasted secret.
+func Redact(text string) string {
+	return redact(text)
+}
+
+// Redaction is applied to every digest and note that reaches wiki.md and
+// index.md. Those files are committed and read by every agent, while the
+// provider's transcript is not, so a credential pasted into a chat must not be
+// copied into them.
 var (
 	secretPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`sk-[A-Za-z0-9_-]{16,}`),
 		regexp.MustCompile(`sk_(?:live|test)_[A-Za-z0-9]{10,}`),
+		regexp.MustCompile(`rk_(?:live|test)_[A-Za-z0-9]{10,}`),
 		regexp.MustCompile(`(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}`),
 		regexp.MustCompile(`github_pat_[A-Za-z0-9_]{20,}`),
+		regexp.MustCompile(`glpat-[A-Za-z0-9_-]{20,}`),
+		regexp.MustCompile(`npm_[A-Za-z0-9]{30,}`),
+		regexp.MustCompile(`xapp-[A-Za-z0-9-]{10,}`),
+		regexp.MustCompile(`eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`),
 		regexp.MustCompile(`AKIA[0-9A-Z]{16}`),
 		regexp.MustCompile(`AIza[0-9A-Za-z_-]{30,}`),
 		regexp.MustCompile(`xox[baprs]-[A-Za-z0-9-]{10,}`),
@@ -39,7 +56,8 @@ var (
 		regexp.MustCompile(`(?is)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`),
 		regexp.MustCompile(`(?i)\b(password|passwd|pwd|token|secret|api[_-]?key|apikey|client[_-]?secret|access[_-]?key)\b\s*[:=]\s*("[^"]{6,}"|'[^']{6,}'|[^\s,;]{12,})`),
 	}
-	redacted = "[redacted]"
+	redacted   = "[redacted]"
+	tagPattern = regexp.MustCompile(`<[^>]*>`)
 )
 
 func redact(text string) string {
@@ -64,9 +82,13 @@ func stripTag(text, tag string) string {
 }
 
 // ignorable reports whether a message is injected context rather than something
-// the user or the agent actually said.
+// the user or the agent actually said. A message made only of tags, such as an
+// empty slash-command wrapper, is not a request and must not become a title.
 func ignorable(text string) bool {
 	if text == "" {
+		return true
+	}
+	if strings.TrimSpace(tagPattern.ReplaceAllString(text, " ")) == "" {
 		return true
 	}
 	if strings.Contains(text, "<!-- lore:start -->") {

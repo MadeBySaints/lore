@@ -21,23 +21,28 @@ markers gets the block appended.
 ### Render
 
 `internal/render` owns every generated document. `templates/prompt.tmpl`,
-`agent.tmpl`, `wiki.tmpl`, `index.tmpl` and `journal.tmpl` hold the prose; Go
-builds the data (notes, session headlines, language counts, digests) and
-`render.Bank` assembles the four documents. `testdata/*.golden` locks the exact
-bytes, including blank lines, because agents read these files and a stray
-heading change should be a test failure rather than a surprise diff. Regenerate
-with `go test ./internal/render -update`, then read the diff: anything that is
-not intentional does not belong in the change.
+`agent.tmpl`, `wiki.tmpl`, `index.tmpl` and `journal.tmpl` hold the document
+structure and prose; Go builds the data (notes, session headlines, language
+counts, digests) and formats the list and digest lines, and `render.Bank`
+assembles the four documents. `testdata/*.golden` locks the exact bytes,
+including blank lines, because agents read these files and a stray heading
+change should be a test failure rather than a surprise diff. Regenerate with
+`go test ./internal/render -update`, then read the diff: anything that is not
+intentional does not belong in the change.
 
 ### Engine
 
-`Sync` takes `.lore/sync.lock` (stale after three minutes), reads changed
-transcripts, merges digests into `.lore/state.json`, scans the project, renders,
-and rewrites the three blocks plus the journal atomically. The watcher, Claude
-hooks, the MCP server and the dashboard all sync, so the lock is what stops one
-of them overwriting a note another just saved; a process that loses the race
-returns `Skipped` instead of an error. Transcript sizes and modification times
-are cached, so unchanged files are not read. Digests are never truncated:
+`Sync` takes `.lore/sync.lock`, reads changed transcripts, merges digests into
+`.lore/state.json`, scans the project, renders, and rewrites the three blocks
+plus the journal atomically. The watcher, Claude hooks, the MCP server and the
+dashboard all sync, so the lock is what stops one of them overwriting a note
+another just saved; a process that loses the race returns `Skipped` instead of
+an error, and every caller must present that as "already syncing" rather than
+as a successful zero. The lock file carries a random token and a heartbeat, so a
+long first sync cannot be mistaken for a crashed process and an old holder can
+never delete the replacement owner's file. Transcript sizes and modification
+times are cached, so unchanged files are not read. Diagnostics are rebuilt every
+run, so a repaired store stops being reported. Digests are never truncated:
 rendering caps how many are shown, not how many are kept, because their file
 stamps stay cached and a dropped digest could never be parsed again. Recent
 sessions are linked to the first commit after them that touched one of their
@@ -52,7 +57,8 @@ hooks, registers the Freebuff MCP server, guards `.gitignore`, and syncs.
 overwriting it, fills defaults for an older one, and records that a migration
 happened; `Save` then copies the original to `state.json.bak` before the first
 rewrite. Changing the shape of `State` means bumping `Version` and adding the
-conversion to `migrate`.
+conversion to `migrate`. Notes are redacted before they are stored, because
+`wiki.md` is committed while the transcript it came from is not.
 
 ### Transcripts
 
@@ -82,7 +88,9 @@ reported as an issue and is not stamped, so the next sync retries it.
 `LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`, `LORE_FREEBUFF_DIR` and
 `LORE_FREEBUFF_DESKTOP_DIR` point the roots at temporary folders in tests.
 
-Tool-only and injected records are skipped; digests keep the first three prompts
+An unreadable Claude Code, Codex or Freebuff CLI root is reported as an issue
+instead of looking like an empty store; a missing root is normal and stays
+quiet. Tool-only and injected records are skipped; digests keep the first three prompts
 plus the latest, the last assistant text (up to 600 characters), the thread's
 model, the files an edit tool changed separately from the files the session only
 read (12 of each, with a count of the rest), and the union of both for search
@@ -97,9 +105,12 @@ skipped is visible instead of looking empty.
 Claude Code gets SessionStart, UserPromptSubmit, Stop, PreCompact and SessionEnd
 hooks in `.claude/settings.local.json`, in exec form with the absolute
 executable. SessionStart returns `additionalContext`; every event starts a
-detached sync. Freebuff exposes no lifecycle hook, so its prompt is the
-AGENTS.md block it reads at chat start, and its tools come from
-`.agents/mcp.json` (`lore_context`, `lore_remember`, `lore_search`, `lore_sync`).
+detached sync. Claude Code also gets Lore's MCP server in the project
+`.mcp.json`, so the tools named by the prompt are callable; like the hooks file,
+it is gitignored because it names this machine's executable and project path.
+Freebuff exposes no lifecycle hook, so its prompt is the AGENTS.md block it reads
+at chat start, and its tools come from `.agents/mcp.json` (`lore_context`,
+`lore_remember`, `lore_search`, `lore_sync`).
 `lore_context` accepts `mode: "recent"` for a resuming handoff (last sessions,
 last request, touched files, matched commit, recent decisions, and an explicit
 note that Lore cannot tell whether the work finished). `lore_search` reads the
@@ -131,11 +142,14 @@ go build -o build/lore ./cmd/lore
 `internal/transcripts` covers each provider with temporary fixtures, including
 ownership, redaction and the changed/read split; `internal/engine` covers the
 end-to-end sync, hooks and a corrupt state file; `internal/server` covers attach,
-file serving, notes, the embedded assets and cross-origin refusal.
+file serving, notes, the embedded assets, a locked sync and cross-origin refusal.
 
 ### Remaining platform work
 
 Freebuff Cloud chats cannot be captured: their transcript is server-side and
-there is no export API, so Lore counts them. The installed Windows app has to be
-rebuilt with `bin/package-go-windows.ps1` (Inno Setup 6) and reopened for a human
-check after a change that affects it.
+there is no export API, so Lore counts them. Freebuff CLI keys its store by the
+project folder name, so two projects with the same folder name share a store and
+Lore cannot tell those chats apart; verify a real store before changing that
+reader. The installed Windows app has to be rebuilt with
+`bin/package-go-windows.ps1` (Inno Setup 6) and reopened for a human check after
+a change that affects it.

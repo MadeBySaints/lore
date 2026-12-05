@@ -64,6 +64,37 @@ func TestInstallClaudeKeepsUnrelatedSettingsAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestInstallClaudeMCPKeepsOtherServers(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".mcp.json")
+	seed := `{"mcpServers": {"other": {"command": "npx", "args": ["-y", "thing"]}}}`
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := InstallClaudeMCP(root, `C:\Lore\lore.exe`)
+	if err != nil || !changed {
+		t.Fatalf("InstallClaudeMCP = %v, %v", changed, err)
+	}
+	servers := readSettings(t, path)["mcpServers"].(map[string]any)
+	if _, ok := servers["other"]; !ok {
+		t.Fatal("unrelated MCP server was dropped")
+	}
+	lore := servers["lore"].(map[string]any)
+	if lore["command"] != `C:\Lore\lore.exe` {
+		t.Fatalf("lore command = %v", lore["command"])
+	}
+	args := lore["args"].([]any)
+	if args[0] != "mcp" || args[1] != "--project" || args[2] != root {
+		t.Fatalf("lore args = %v", args)
+	}
+	if !ClaudeMCPInstalled(root) {
+		t.Fatal("ClaudeMCPInstalled is false after install")
+	}
+	if changed, err := InstallClaudeMCP(root, `C:\Lore\lore.exe`); err != nil || changed {
+		t.Fatalf("second install changed the file (%v, %v)", changed, err)
+	}
+}
+
 func TestInstallFreebuffKeepsOtherServers(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, ".agents"), 0o755); err != nil {
@@ -113,7 +144,7 @@ func TestEnsureGitignoreKeepsUserRules(t *testing.T) {
 	}
 	raw, _ := os.ReadFile(path)
 	text := string(raw)
-	if !contains(text, "node_modules/") || !contains(text, "/.lore/") || !contains(text, ".claude/settings.local.json") || !contains(text, "/.agents/mcp.json") {
+	if !contains(text, "node_modules/") || !contains(text, "/.lore/") || !contains(text, ".claude/settings.local.json") || !contains(text, "/.mcp.json") || !contains(text, "/.agents/mcp.json") {
 		t.Fatalf("gitignore = %q", text)
 	}
 	changed, err := EnsureGitignore(root)

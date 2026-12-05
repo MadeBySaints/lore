@@ -133,10 +133,14 @@ func cmdInit(args []string) {
 	fmt.Printf("Project: %s\n", root)
 	fmt.Printf("Memory:  AGENTS.md, wiki.md, index.md\n")
 	fmt.Printf("Claude Code hooks: %s\n", onOff(result.ClaudeHooks))
+	fmt.Printf("Claude MCP:        %s (.mcp.json)\n", onOff(result.ClaudeMCP))
 	fmt.Printf("Freebuff MCP:      %s (.agents/mcp.json)\n", onOff(result.FreebuffMCP))
 	fmt.Printf("Indexed: %d files, %d sessions, %d notes\n", result.Files, result.Sessions, result.Notes)
 	if len(result.Created) > 0 {
 		fmt.Printf("Created: %s\n", strings.Join(result.Created, ", "))
+	}
+	if result.Skipped {
+		fmt.Println("Sync skipped: another Lore process is already writing this project.")
 	}
 }
 
@@ -160,6 +164,12 @@ func cmdSync(args []string) {
 	}
 	if *jsonOut {
 		printJSON(result)
+		return
+	}
+	if result.Skipped {
+		if !*quiet {
+			fmt.Fprintln(os.Stderr, "Lore is already syncing this project; try again in a moment.")
+		}
 		return
 	}
 	if *quiet {
@@ -384,7 +394,7 @@ func cmdStatus(args []string) {
 	if !status.LastSync.IsZero() {
 		fmt.Printf("Last sync:  %s\n", status.LastSync.Format("2 Jan 2006 15:04"))
 	}
-	fmt.Printf("Claude hooks: %s\nFreebuff MCP: %s\n", onOff(status.Claude), onOff(status.Freebuff))
+	fmt.Printf("Claude hooks: %s\nClaude MCP:   %s\nFreebuff MCP: %s\n", onOff(status.Claude), onOff(status.ClaudeMCP), onOff(status.Freebuff))
 }
 
 func present(ok bool) string {

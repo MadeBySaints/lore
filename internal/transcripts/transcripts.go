@@ -56,18 +56,22 @@ type Session struct {
 }
 
 // Diagnostics describes what a collection could not turn into sessions, so an
-// empty session list is never mistaken for a healthy one.
-//
-// Scanned counts the stores parsed this run; when it is zero the previous
-// diagnostics still describe the last successful read.
+// empty session list is never mistaken for a healthy one. Issues is rebuilt on
+// every sync, so a store that becomes readable stops being reported.
 type Diagnostics struct {
 	CloudOnly int      `json:"cloudOnly,omitempty"`
 	Issues    []string `json:"issues,omitempty"`
-	Scanned   int      `json:"scanned,omitempty"`
+	// DesktopRead records whether the Desktop store was parsed this run. When it
+	// was not, the engine keeps the last known Cloud count instead of resetting
+	// it to zero.
+	DesktopRead bool `json:"-"`
 	// Coverage counts the transcripts read per source and how many of them
 	// belong to this project, so a source that is being skipped is visible in
-	// `lore status` instead of looking empty.
-	Coverage []Coverage `json:"coverage,omitempty"`
+	// `lore status` instead of looking empty. CoverageVersion is the stamp
+	// generation the census was built from; a change resets the totals rather
+	// than counting the full re-read twice.
+	CoverageVersion string     `json:"coverageVersion,omitempty"`
+	Coverage        []Coverage `json:"coverage,omitempty"`
 }
 
 // Coverage is one source's transcript census.

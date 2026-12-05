@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"lore/internal/bank"
+	"lore/internal/fsutil"
 	"lore/internal/state"
 )
 
@@ -26,6 +27,7 @@ func demoProject(t *testing.T) string {
 	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
 	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
 	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
 	t.Setenv("LORE_NO_SPAWN", "1")
 	return root
 }
@@ -111,11 +113,14 @@ func TestInstallRegistersBothHarnesses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !result.ClaudeHooks || !result.FreebuffMCP {
+	if !result.ClaudeHooks || !result.ClaudeMCP || !result.FreebuffMCP {
 		t.Fatalf("install result = %+v", result)
 	}
 	if _, err := os.Stat(filepath.Join(root, ".claude", "settings.local.json")); err != nil {
 		t.Fatal("Claude settings were not written")
+	}
+	if _, err := os.Stat(filepath.Join(root, ".mcp.json")); err != nil {
+		t.Fatal("Claude MCP config was not written")
 	}
 	if _, err := os.Stat(filepath.Join(root, ".agents", "mcp.json")); err != nil {
 		t.Fatal("Freebuff MCP config was not written")
@@ -169,6 +174,59 @@ func TestSyncRendersChangedFilesAndCoverage(t *testing.T) {
 	}
 	if len(status.Coverage) != 1 || status.Coverage[0].Source != "claude-code" || status.Coverage[0].Matched != 1 {
 		t.Fatalf("status coverage = %+v", status.Coverage)
+	}
+}
+
+func TestSyncReportsAnUnreadableStoreAndClearsItAfterRepair(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	blocked := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(blocked, []byte("not a directory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("LORE_CLAUDE_DIR", blocked)
+	if _, err := Sync(root, now); err != nil {
+		t.Fatal(err)
+	}
+	status, err := Inspect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(status.Issues, "\n"), "Claude Code store") {
+		t.Fatalf("an unreadable store looked empty: %+v", status.Issues)
+	}
+
+	t.Setenv("LORE_CLAUDE_DIR", t.TempDir())
+	if _, err := Sync(root, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	status, err = Inspect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(status.Issues) != 0 {
+		t.Fatalf("a repaired store still reports an issue: %+v", status.Issues)
+	}
+}
+
+func TestSyncReportsSkippedWhenAnotherProcessHoldsTheLock(t *testing.T) {
+	root := demoProject(t)
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	lock, err := fsutil.Acquire(filepath.Join(root, ".lore", "sync.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Release()
+
+	result, err := Sync(root, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Skipped {
+		t.Fatalf("a locked sync reported success: %+v", result)
+	}
+	if result.Files != 0 || result.Sessions != 0 {
+		t.Fatalf("a skipped sync reported work: %+v", result)
 	}
 }
 

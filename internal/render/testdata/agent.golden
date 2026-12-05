@@ -8,6 +8,6 @@ Lore keeps this project's memory in these files:
 
 Read the first two before planning; they are kept short. The full session history is in /home/dev/demo/.lore/journal.md, which `lore_search` (given a topic) reads and `lore_context mode=recent` summarises.
 
-Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with `lore remember "<decision>" --project "/home/dev/demo"`. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
+Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with the `lore_remember` tool, or `lore remember "<decision>" --project "/home/dev/demo"` from a terminal. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
 
 <!-- lore:end -->

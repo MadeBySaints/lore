@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"lore/internal/fsutil"
 )
 
 func TestDashboardAttachesAndServesMemory(t *testing.T) {
@@ -50,6 +52,18 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	if status["attached"] != true || status["project"] != root {
 		t.Fatalf("status after attach: %v", status)
 	}
+
+	// A sync that loses the lock must say so and keep the last good snapshot
+	// instead of reporting a successful zero.
+	lock, err := fsutil.Acquire(filepath.Join(root, ".lore", "sync.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	skipped := postJSON(t, server.URL+"/api/sync", map[string]string{})
+	if skipped["skipped"] != true || skipped["error"] == nil {
+		t.Fatalf("a locked sync was reported as success: %v", skipped)
+	}
+	lock.Release()
 
 	file := getJSON(t, server.URL+"/api/file?name=wiki.md")
 	text, _ := file["text"].(string)
