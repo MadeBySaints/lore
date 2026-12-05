@@ -107,6 +107,13 @@ Every digest and every note passes a credential scrub before it is written: API 
 
 The project defaults to the current directory or `$LORE_PROJECT`.
 
+## Recovery
+
+[`docs/recovery.md`](docs/recovery.md) is the operator guide to the local state:
+where `state.json` and the journal live, what the schema backup means, how to
+review a managed-block conflict, why forget tombstones exist, and how to recover
+when a provider store cannot be read.
+
 ## Privacy and limits
 
 Transcripts stay where their provider wrote them; `.lore/state.json` and `.lore/journal.md` hold the digests and file stamps and are gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
