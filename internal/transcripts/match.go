@@ -32,17 +32,18 @@ func gitWorktrees(root string) []string {
 	if err != nil {
 		return nil
 	}
+	root = canonicalPath(root)
 	var roots []string
 	for _, line := range strings.Split(string(out), "\n") {
 		path, ok := strings.CutPrefix(strings.TrimSpace(line), "worktree ")
 		if !ok {
 			continue
 		}
-		path = strings.TrimSpace(path)
+		path = canonicalPath(strings.TrimSpace(path))
 		if path == "" || samePath(path, root) {
 			continue
 		}
-		roots = append(roots, filepath.Clean(path))
+		roots = append(roots, path)
 	}
 	return roots
 }
@@ -64,8 +65,8 @@ func (c *collector) owns(path string) bool {
 	if path == "" {
 		return false
 	}
-	path = filepath.Clean(path)
-	if inside(c.root, path) {
+	path = canonicalPath(path)
+	if inside(c.matchRoot, path) {
 		return true
 	}
 	if !c.worktreesLoaded {
@@ -124,12 +125,29 @@ func relPath(root, file string) (string, bool) {
 	return rel, true
 }
 
+// canonicalPath resolves symlinks and relative paths so a worktree reported by
+// git matches the path stored in a transcript. macOS temp paths and Windows
+// short names otherwise look like different folders.
+func canonicalPath(path string) string {
+	if path == "" {
+		return ""
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
+	return filepath.Clean(abs)
+}
+
 func samePath(a, b string) bool {
 	if a == "" || b == "" {
 		return false
 	}
-	a = filepath.Clean(a)
-	b = filepath.Clean(b)
+	a = canonicalPath(a)
+	b = canonicalPath(b)
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(a, b)
 	}

@@ -27,12 +27,13 @@ var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, deskt
 const StampVersion = "d5:"
 
 type collector struct {
-	root   string
-	known  map[string]Stamp
-	seen   map[string]Stamp
-	failed map[string]struct{}
-	out    []Session
-	diag   Diagnostics
+	root      string
+	matchRoot string
+	known     map[string]Stamp
+	seen      map[string]Stamp
+	failed    map[string]struct{}
+	out       []Session
+	diag      Diagnostics
 
 	// cover counts transcripts by ownership; worktrees are looked up only when
 	// a working directory falls outside the project folder.
@@ -99,7 +100,7 @@ func (c *collector) issue(text string) {
 // size and modification time match a known stamp are skipped; their digests
 // are already in the state.
 func Collect(root string, known map[string]Stamp) ([]Session, map[string]Stamp, Diagnostics) {
-	c := &collector{root: filepath.Clean(root), known: known, seen: map[string]Stamp{}, failed: map[string]struct{}{}}
+	c := &collector{root: filepath.Clean(root), matchRoot: canonicalPath(root), known: known, seen: map[string]Stamp{}, failed: map[string]struct{}{}}
 	if c.known == nil {
 		c.known = map[string]Stamp{}
 	}

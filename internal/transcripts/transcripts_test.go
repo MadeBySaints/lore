@@ -457,7 +457,8 @@ func TestCollectCapturesSessionsInGitWorktrees(t *testing.T) {
 
 	sessions, _, diag := Collect(root, nil)
 	if len(sessions) != 1 || sessions[0].ID != "wt-1" {
-		t.Fatalf("a worktree session was dropped: %+v", sessions)
+		list, _ := exec.Command("git", "-C", root, "worktree", "list", "--porcelain").CombinedOutput()
+		t.Fatalf("a worktree session was dropped: %+v (root=%q worktree=%q list=%s diag=%+v)", sessions, root, worktree, list, diag)
 	}
 	if cov := coverageFor(diag, "claude-code"); cov == nil || cov.Matched != 1 {
 		t.Fatalf("coverage = %+v", diag.Coverage)
