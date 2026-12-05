@@ -10,7 +10,7 @@ Read the first two before planning; they are kept short. The full session histor
 
 Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
 
-Record durable decisions with the `lore_remember` tool, or run `C:\Users\hunsi\Desktop\Lore\build\lore.exe remember "<decision>" --project "C:\Users\hunsi\Desktop\Lore"` from a terminal (the `lore` command may not be on PATH).
+Record durable decisions with the `lore_remember` tool, or `lore remember "<decision>" --project "C:\Users\hunsi\Desktop\Lore"` from a terminal.
 
 <!-- lore:end -->
 

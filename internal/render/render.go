@@ -80,20 +80,18 @@ func AgentBlock(root string) string {
 	return body
 }
 
-// Bank renders every generated document for one project. exe is optional; it
-// lets the prompt name the absolute binary when Lore is not on PATH.
-func Bank(root string, st *state.State, snap project.Snapshot, now time.Time, exe ...string) (Docs, error) {
+// Bank renders every generated document for one project. The managed AGENTS.md
+// block uses the stable `lore` command, not this machine's executable path: the
+// block is committed and must stay meaningful after a clone or a rebuild. The
+// runtime hook and MCP prompt carry the absolute path instead.
+func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (Docs, error) {
 	notes, _ := notesBlock(st.Notes)
 	docs := Docs{}
 	var err error
-	prompt := Prompt(root)
-	if len(exe) > 0 {
-		prompt = Prompt(root, exe[0])
-	}
 	if docs.Agent, err = execute("agent", agentData{
 		Start:  bank.StartMarker,
 		End:    bank.EndMarker,
-		Prompt: prompt,
+		Prompt: Prompt(root),
 	}); err != nil {
 		return Docs{}, err
 	}
@@ -104,7 +102,7 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time, ex
 		Sessions: wikiSessions(st.RecentSessions(maxWikiSessions)),
 		Cloud:    cloudWiki(st.Diagnostics.CloudOnly),
 		Totals: fmt.Sprintf("%d sessions · %d notes · full digests in `%s`",
-			len(st.Sessions), len(st.Notes), bank.JournalRel),
+			st.SessionCount(), len(st.Notes), bank.JournalRel),
 	}); err != nil {
 		return Docs{}, err
 	}
@@ -123,7 +121,7 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time, ex
 	if docs.Journal, err = execute("journal", journalData{
 		Name:    bank.Name(root),
 		Digests: journalDigests(st.Sessions),
-		Count:   len(st.Sessions),
+		Count:   st.SessionCount(),
 	}); err != nil {
 		return Docs{}, err
 	}
@@ -305,7 +303,7 @@ func indexSessions(st *state.State) string {
 
 func journalDigests(sessions []transcripts.Session) string {
 	var b strings.Builder
-	for _, session := range sessions {
+	for _, session := range transcripts.MeaningfulSessions(sessions) {
 		writeDigest(&b, session)
 	}
 	return b.String()

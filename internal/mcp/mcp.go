@@ -300,14 +300,11 @@ func recent(root string) string {
 	}
 	var b strings.Builder
 	b.WriteString("Where the last sessions left off in " + root + ":\n")
-	if len(st.Sessions) == 0 {
+	sessions := st.RecentSessions(3)
+	if len(sessions) == 0 {
 		b.WriteString("- No captured sessions yet.\n")
 	}
-	limit := 3
-	if len(st.Sessions) < limit {
-		limit = len(st.Sessions)
-	}
-	for _, session := range st.Sessions[:limit] {
+	for _, session := range sessions {
 		when := session.Ended
 		if when.IsZero() {
 			when = session.Started

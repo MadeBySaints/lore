@@ -55,6 +55,24 @@ type Session struct {
 	readExtra    map[string]struct{}
 }
 
+// Empty reports whether a digest holds nothing worth showing: no request, no
+// result and no files. A slash-command-only session can end up like this.
+func (s Session) Empty() bool {
+	return len(s.Asked) == 0 && s.Did == "" && len(s.Files) == 0
+}
+
+// MeaningfulSessions drops empty digests while preserving order. They stay in
+// the state, because a digest is never deleted, but they are not memory.
+func MeaningfulSessions(in []Session) []Session {
+	out := make([]Session, 0, len(in))
+	for _, session := range in {
+		if !session.Empty() {
+			out = append(out, session)
+		}
+	}
+	return out
+}
+
 // Diagnostics describes what a collection could not turn into sessions, so an
 // empty session list is never mistaken for a healthy one. Issues is rebuilt on
 // every sync, so a store that becomes readable stops being reported.

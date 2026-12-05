@@ -179,6 +179,9 @@ func (s *State) SearchSessions(needle string, limit int) []transcripts.Session {
 		if limit > 0 && len(out) >= limit {
 			break
 		}
+		if session.Empty() {
+			continue
+		}
 		haystack := []string{session.Title, session.Did, session.Source, session.Model, session.Commit}
 		haystack = append(haystack, session.Asked...)
 		haystack = append(haystack, session.Files...)
@@ -189,12 +192,32 @@ func (s *State) SearchSessions(needle string, limit int) []transcripts.Session {
 	return out
 }
 
-// RecentSessions returns up to limit sessions, newest first.
+// RecentSessions returns up to limit non-empty sessions, newest first.
 func (s *State) RecentSessions(limit int) []transcripts.Session {
-	if len(s.Sessions) < limit {
-		limit = len(s.Sessions)
+	if limit <= 0 {
+		return nil
 	}
-	out := make([]transcripts.Session, limit)
-	copy(out, s.Sessions[:limit])
+	out := make([]transcripts.Session, 0, limit)
+	for _, session := range s.Sessions {
+		if session.Empty() {
+			continue
+		}
+		out = append(out, session)
+		if len(out) == limit {
+			break
+		}
+	}
 	return out
+}
+
+// SessionCount is the number of digests with something to show. Empty digests
+// remain stored so their transcripts are never re-read, but they are not memory.
+func (s *State) SessionCount() int {
+	count := 0
+	for _, session := range s.Sessions {
+		if !session.Empty() {
+			count++
+		}
+	}
+	return count
 }

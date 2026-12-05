@@ -105,6 +105,23 @@ func TestLoadRefusesAFileFromANewerLore(t *testing.T) {
 	}
 }
 
+func TestEmptyDigestsAreStoredButNotShown(t *testing.T) {
+	s := &State{Version: Version, Sessions: []transcripts.Session{
+		{ID: "empty", Source: "claude-code", Title: "Untitled session"},
+		{ID: "real", Source: "codex", Title: "Fix the queue", Asked: []string{"Fix the queue"}},
+	}}
+	recent := s.RecentSessions(5)
+	if len(recent) != 1 || recent[0].ID != "real" {
+		t.Fatalf("recent = %+v, want only the real digest", recent)
+	}
+	if s.SessionCount() != 1 {
+		t.Fatalf("session count = %d, want 1", s.SessionCount())
+	}
+	if hits := s.SearchSessions("Untitled", 5); len(hits) != 0 {
+		t.Fatalf("an empty digest matched a search: %+v", hits)
+	}
+}
+
 func TestAddNoteRedactsCredentialsAndKeepsTextValid(t *testing.T) {
 	s := &State{Version: Version}
 	if !s.AddNote("token=abcdefghijklmnop12345 is the deploy token", time.Now()) {

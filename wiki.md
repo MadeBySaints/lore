@@ -23,5 +23,5 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 
-_18 sessions · 7 notes · full digests in `.lore/journal.md`_
+_17 sessions · 7 notes · full digests in `.lore/journal.md`_
 <!-- lore:end -->

@@ -130,8 +130,7 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 	if snapErr != nil {
 		return result, snapErr
 	}
-	exe, _ := os.Executable()
-	docs, err := render.Bank(root, st, snap, now, exe)
+	docs, err := render.Bank(root, st, snap, now)
 	if err != nil {
 		return result, err
 	}
@@ -165,7 +164,7 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 		return result, err
 	}
 	result.Files = snap.TotalFiles
-	result.Sessions = len(st.Sessions)
+	result.Sessions = st.SessionCount()
 	result.Notes = len(st.Notes)
 	result.CloudOnly = st.Diagnostics.CloudOnly
 	result.Issues = st.Diagnostics.Issues
@@ -308,7 +307,7 @@ func Inspect(root string) (Status, error) {
 	if err != nil {
 		return status, err
 	}
-	status.Sessions = len(st.Sessions)
+	status.Sessions = st.SessionCount()
 	status.Notes = len(st.Notes)
 	status.LastSync = st.LastSync
 	status.CloudOnly = st.Diagnostics.CloudOnly
