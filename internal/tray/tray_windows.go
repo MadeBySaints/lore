@@ -5,6 +5,7 @@ package tray
 import (
 	"errors"
 	"os"
+	"runtime"
 	"syscall"
 	"unsafe"
 )
@@ -83,6 +84,11 @@ var wndProcCallback = syscall.NewCallback(wndProc)
 // Run shows the Lore icon in the notification area and blocks until Quit is
 // chosen from its menu.
 func Run(cfg Config) error {
+	// The window is owned by the thread that creates it, and GetMessage reads
+	// that thread's queue. Pin the goroutine so the scheduler cannot move the
+	// message loop to another thread and leave the tray unresponsive.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	if active != nil {
 		return errors.New("a Lore tray icon is already open")
 	}

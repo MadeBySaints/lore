@@ -23,6 +23,7 @@ fixes below are now on `briefing`.
 | The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
 | `lore import --help` treated `--help` as an archive path. | The manual parser prints usage and exits 0. Verified against the installed binary. |
 | The dashboard's Handoff save had no network-error feedback, the dialog had no dialog semantics or Escape close, and the 15-second status refresh rebuilt the composer and dropped a note being typed. | Added error feedback, dialog semantics, Escape/focus return, and draft/focus preservation across refresh. Checked in the installed dashboard: a note saved through the UI. |
+| The tray's Win32 message loop was not pinned to its window-owning thread, so Open and Quit could silently not be delivered. | `tray.Run` now calls `runtime.LockOSThread`, keeping the hidden tray window and its `GetMessage` queue on one thread. |
 | The 1.0 release notes were absent. | Added `RELEASE_NOTES.md` and linked it from the README. |
 
 ## Recorded, not fixed
