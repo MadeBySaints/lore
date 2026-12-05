@@ -1,6 +1,8 @@
-# Installed-CLI smoke test for the Windows package. It installs the built
-# installer into a throwaway folder, runs the release paths against a
-# temporary project and removes both again unless -Keep is passed.
+# Installed-CLI smoke test for the Windows package. By default it builds a
+# throwaway installer with a unique Inno AppId and no shortcuts, so it can never
+# upgrade or uninstall a real Lore installation. It installs that package into
+# a temporary folder, runs the release paths against a temporary project and
+# removes both again unless -Keep is passed.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File bin/test-installed-cli.ps1
@@ -8,25 +10,20 @@
 #     -Installer C:\path\to\LoreGo-Setup-1.0.0.exe -Keep
 param(
   [string]$Installer = '',
+  [string]$Iscc = '',
   [switch]$Keep
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-if (!$Installer) {
-  $Installer = Join-Path $root 'build/installer/LoreGo-Setup-1.0.0.exe'
-}
-$Installer = (Resolve-Path -LiteralPath $Installer).Path
-if (!(Test-Path -LiteralPath $Installer -PathType Leaf)) {
-  throw "Installer not found: $Installer"
-}
-
 $temp = Join-Path $env:TEMP ('lore-installed-test-' + [guid]::NewGuid().ToString('N'))
 $app = Join-Path $temp 'app'
 $project = Join-Path $temp 'project'
 $installLog = Join-Path $temp 'install.log'
 $lore = Join-Path $app 'lore.exe'
 $uninstaller = Join-Path $app 'unins000.exe'
+$testSpec = ''
+$testInstaller = ''
 $envNames = @(
   'LORE_CONFIG_DIR',
   'LORE_CLAUDE_DIR',
@@ -42,6 +39,51 @@ foreach ($name in $envNames) {
 
 function Step([string]$Message) {
   Write-Host "== $Message"
+}
+
+function Find-Iscc {
+  if ($Iscc) {
+    return (Resolve-Path -LiteralPath $Iscc).Path
+  }
+  $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+  if ($command) { return $command.Source }
+  foreach ($candidate in @(
+    (Join-Path $root 'build/inno-setup/ISCC.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe')
+  )) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+  }
+  throw 'Inno Setup 6 is required; install ISCC.exe or pass -Iscc.'
+}
+
+function Build-TestInstaller {
+  $release = Join-Path $root 'build/release'
+  foreach ($name in @('lore.exe', 'lore-desktop.exe')) {
+    if (!(Test-Path -LiteralPath (Join-Path $release $name) -PathType Leaf)) {
+      throw "Missing build/release/$name; run bin/package-go-windows.ps1 first."
+    }
+  }
+  $iscc = Find-Iscc
+  $id = '{{' + [guid]::NewGuid().ToString().ToUpper() + '}'
+  $name = 'Lore-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+  $script:testSpec = Join-Path $root ("pkgbuild/lore-test-" + [guid]::NewGuid().ToString('N') + ".iss")
+  $spec = Get-Content -LiteralPath (Join-Path $root 'pkgbuild/windows-go.iss') -Raw
+  $spec = $spec -replace 'AppId=\{\{[^}\r\n]+\}', ('AppId=' + $id)
+  $spec = $spec -replace 'OutputBaseFilename=[^\r\n]+', ('OutputBaseFilename=' + $name)
+  # A test install must not create or replace Start-menu or desktop shortcuts,
+  # and must not launch the dashboard after a silent install.
+  $spec = $spec -replace '(?ms)^\[Icons\]\r?\n.*?(?=^\[Run\])', ''
+  $spec = $spec -replace '(?ms)^\[Run\]\r?\n.*\z', ''
+  Set-Content -LiteralPath $testSpec -Value $spec -Encoding Ascii
+  $compilerOutput = & $iscc $testSpec 2>&1
+  if ($LASTEXITCODE -ne 0) {
+    throw "ISCC exited $LASTEXITCODE`n$(($compilerOutput | Out-String).Trim())"
+  }
+  $script:testInstaller = Join-Path $root ('build/installer/' + $name + '.exe')
+  if (!(Test-Path -LiteralPath $testInstaller -PathType Leaf)) {
+    throw "ISCC did not create $testInstaller"
+  }
+  return $testInstaller
 }
 
 function Invoke-Lore {
@@ -66,6 +108,8 @@ function Get-DocumentSnapshot {
 }
 
 $installed = $false
+$success = $false
+$memoryBefore = ''
 try {
   New-Item -ItemType Directory -Force $temp, $project | Out-Null
 
@@ -76,6 +120,17 @@ try {
   $env:LORE_FREEBUFF_DIR = Join-Path $temp 'stores/freebuff'
   $env:LORE_FREEBUFF_DESKTOP_DIR = Join-Path $temp 'stores/freebuff-desktop'
   $env:LORE_GEMINI_DIR = Join-Path $temp 'stores/gemini'
+
+  if (!$Installer) {
+    Step 'Building an isolated test installer'
+    $Installer = Build-TestInstaller
+    Write-Host "   $Installer"
+  } else {
+    $Installer = (Resolve-Path -LiteralPath $Installer).Path
+    if (!(Test-Path -LiteralPath $Installer -PathType Leaf)) {
+      throw "Installer not found: $Installer"
+    }
+  }
 
   Step 'Installing into a temporary folder'
   $arguments = @(
@@ -106,10 +161,9 @@ try {
 
   Step 'Installed binary version'
   $version = Invoke-Lore @('version')
-  if ($version -notmatch '\d+\.\d+\.\d+') {
+  if ($version -ne 'Lore 1.0.0') {
     throw "Unexpected version output: $version"
   }
-  Write-Host "   $version"
 
   Step 'lore init and the four instruction targets'
   $init = Invoke-Lore @('init', '--project', $project)
@@ -124,7 +178,7 @@ try {
   $hooksPath = Join-Path $project '.claude/settings.local.json'
   $hooks = Get-Content -LiteralPath $hooksPath -Raw | ConvertFrom-Json
   foreach ($event in @('SessionStart', 'UserPromptSubmit', 'Stop', 'PreCompact', 'SessionEnd')) {
-    if ($hooks.hooks.PSObject.Properties.Name -notcontains $event) {
+    if (-not ($hooks.hooks.PSObject.Properties.Name -contains $event)) {
       throw "Missing Claude hook: $event"
     }
   }
@@ -143,8 +197,8 @@ try {
 
   Step 'lore doctor'
   $doctor = Invoke-Lore @('doctor', '--project', $project)
-  if ($doctor -match '(?m)^\s*FAIL') {
-    throw "Doctor reported a failure:`n$doctor"
+  if ($doctor -match '(?m)^\s*(FAIL|WARN)') {
+    throw "Doctor reported a problem:`n$doctor"
   }
   Write-Host ($doctor -split "`n" | Select-Object -First 4 | Out-String).Trim()
 
@@ -172,7 +226,8 @@ try {
     throw "Clean sync changed a managed document:`nBEFORE:`n$before`nAFTER:`n$after"
   }
 
-  Write-Host 'PASS: installed CLI init, targets, hooks, status, doctor, handoff, search, JSON and clean sync'
+  $memoryBefore = Get-DocumentSnapshot
+  $success = $true
 } finally {
   foreach ($name in $envNames) {
     [Environment]::SetEnvironmentVariable($name, $oldEnv[$name], 'Process')
@@ -183,9 +238,24 @@ try {
     if ($installed -and (Test-Path -LiteralPath $uninstaller -PathType Leaf)) {
       $uninstall = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
       if ($uninstall.ExitCode -ne 0) {
-        Write-Warning "Uninstaller exited $($uninstall.ExitCode); remove $app manually"
+        throw "Uninstaller exited $($uninstall.ExitCode)"
+      }
+      for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $lore -PathType Leaf); $i++) {
+        Start-Sleep -Milliseconds 250
+      }
+      if (Test-Path -LiteralPath $lore -PathType Leaf) {
+        throw "Uninstaller left $lore behind"
+      }
+      if ($memoryBefore -and (Get-DocumentSnapshot) -ne $memoryBefore) {
+        throw 'Uninstall changed project memory'
       }
     }
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+    if ($testSpec) { Remove-Item -LiteralPath $testSpec -Force -ErrorAction SilentlyContinue }
+    if ($testInstaller) { Remove-Item -LiteralPath $testInstaller -Force -ErrorAction SilentlyContinue }
   }
+}
+
+if ($success) {
+  Write-Host 'PASS: installed CLI init, targets, hooks, status, doctor, handoff, search, JSON, clean sync and uninstall preservation'
 }
