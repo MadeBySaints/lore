@@ -66,7 +66,7 @@ func New(project string, st *state.State, now time.Time) Archive {
 		Format:     Format,
 		Version:    Version,
 		ExportedAt: now,
-		Project:    cleanText(strings.TrimSpace(project), 80),
+		Project:    cleanProject(project),
 	}
 	if st == nil {
 		return out
@@ -85,7 +85,7 @@ func New(project string, st *state.State, now time.Time) Archive {
 		if session.Empty() || st.ForgotSession(session.Source, session.ID) {
 			continue
 		}
-		out.Sessions = append(out.Sessions, cleanSession(session))
+		out.Sessions = append(out.Sessions, transcripts.CleanSession(session))
 	}
 	return out
 }
@@ -167,7 +167,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 	var fresh []transcripts.Session
 	seenSessions := make(map[string]bool, len(in.Sessions))
 	for _, raw := range in.Sessions {
-		session := cleanSession(raw)
+		session := transcripts.CleanSession(raw)
 		key := sessionKey(session)
 		if key == "" || session.Empty() || seenSessions[key] {
 			counts.SessionsSkipped++
@@ -282,59 +282,10 @@ func handoffKey(h state.Handoff) string {
 	return h.At.UTC().Format(time.RFC3339Nano) + "\x00" + strings.ToLower(strings.TrimSpace(h.Summary))
 }
 
-// cleanSession keeps the digest but drops the local provider path. Every free
-// text field is redacted again so an archive written by an older build, or by
-// hand, cannot carry a credential into a new project.
-func cleanSession(session transcripts.Session) transcripts.Session {
-	clean := session
-	clean.ID = cleanText(strings.TrimSpace(session.ID), 200)
-	clean.Source = cleanText(strings.TrimSpace(session.Source), 80)
-	clean.File = ""
-	clean.Title = cleanText(session.Title, 90)
-	// Prompts and paths are not prose lists: preserve internal whitespace so a
-	// path such as `C:\Program Files\...` survives a round trip.
-	clean.Asked = cleanValues(session.Asked, 4, 220)
-	clean.Did = cleanText(session.Did, 600)
-	clean.Files = cleanValues(session.Files, 50, 300)
-	clean.Changed = cleanValues(session.Changed, 50, 300)
-	clean.Read = cleanValues(session.Read, 50, 300)
-	if clean.ChangedMore < 0 {
-		clean.ChangedMore = 0
+func cleanProject(project string) string {
+	project = transcripts.Redact(strings.TrimSpace(project))
+	if runes := []rune(project); len(runes) > 80 {
+		project = strings.TrimSpace(string(runes[:79])) + "…"
 	}
-	if clean.ReadMore < 0 {
-		clean.ReadMore = 0
-	}
-	clean.Model = cleanText(session.Model, 100)
-	clean.Execution = cleanText(session.Execution, 40)
-	clean.Commit = cleanText(session.Commit, 40)
-	clean.CommitSubject = cleanText(session.CommitSubject, 200)
-	clean.Records = max(clean.Records, 0)
-	return clean
-}
-
-func cleanValues(values []string, maxItems, maxChars int) []string {
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		value = cleanText(strings.TrimSpace(value), maxChars)
-		if value == "" {
-			continue
-		}
-		out = append(out, value)
-		if len(out) == maxItems {
-			break
-		}
-	}
-	return out
-}
-
-func cleanText(text string, maxChars int) string {
-	text = transcripts.Redact(text)
-	if maxChars <= 0 {
-		return text
-	}
-	runes := []rune(text)
-	if len(runes) <= maxChars {
-		return text
-	}
-	return strings.TrimSpace(string(runes[:maxChars-1])) + "…"
+	return project
 }
