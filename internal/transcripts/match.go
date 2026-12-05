@@ -114,20 +114,19 @@ func relPath(root, file string) (string, bool) {
 		return "", false
 	}
 	root = canonicalPath(root)
-	rel := file
-	if filepath.IsAbs(file) {
-		file = canonicalPath(file)
-		r, err := filepath.Rel(root, file)
-		if err != nil || strings.HasPrefix(r, "..") {
-			return "", false
-		}
-		rel = r
+	target := file
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(root, target)
 	}
-	rel = filepath.ToSlash(filepath.Clean(rel))
-	if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+	target = canonicalPath(target)
+	rel, err := filepath.Rel(root, target)
+	if err != nil {
 		return "", false
 	}
-	return rel, true
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return filepath.ToSlash(filepath.Clean(rel)), true
 }
 
 // canonicalPath resolves symlinks and relative paths so a worktree reported by

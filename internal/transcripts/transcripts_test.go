@@ -437,7 +437,7 @@ func TestCollectCapturesSessionsInGitWorktrees(t *testing.T) {
 	runGit := func(args ...string) {
 		t.Helper()
 		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
-			t.Skipf("git %v failed: %v (%s)", args, err, out)
+			t.Fatalf("git %v failed: %v (%s)", args, err, out)
 		}
 	}
 	runGit("init", "-q", root)
@@ -495,6 +495,12 @@ func TestSymlinkedProjectRootMatchesAndRelativizesFiles(t *testing.T) {
 	if err := os.Symlink(outside, escape); err == nil {
 		if c.owns(escape) {
 			t.Fatal("a symlink inside the project that points outside was owned")
+		}
+		if err := os.WriteFile(filepath.Join(outside, "secret.go"), []byte("package secret\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := relPath(link, "escape/secret.go"); ok {
+			t.Fatalf("a relative path through an escaping symlink was accepted as %q", got)
 		}
 	}
 
