@@ -55,9 +55,12 @@ fixes below are now on `briefing`.
 - Installed clean temporary project: `lore init`, `lore sync`, `lore doctor` all
   reports OK.
 - Installed dashboard and tray: attach, watcher, note, handoff, assets, foreign
-  origin 403, UI note save, tray Open and tray Quit.
+  origin 403, UI note save, tray Open focusing the single Lore window, and tray
+  Quit stopping the loopback server.
 - Installed failure paths: `lore doctor --json` exits 1 on a failing project;
-  `lore import --help` exits 0; `lore export` writes the archive.
+  `lore import --help` exits 0; `lore export` writes the archive; an Aider
+  history path that is a directory is reported, not silently skipped.
 
 The reviewed build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`;
-the installed hashes match `build/release`. Nothing was merged, pushed or tagged.
+both installed hashes match `build/release`. Nothing was merged, pushed or
+tagged.

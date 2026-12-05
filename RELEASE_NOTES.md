@@ -103,9 +103,9 @@ and Inno Setup 6.
   temporary folder, exercises init, targets, hooks, status, doctor, handoff,
   search, archive export/import, a clean second sync and uninstall cleanup.
 - The rebuilt package is installed under `%LOCALAPPDATA%\Programs\LoreGo`; its
-  `lore.exe` hash is `11D05E00F4680680AD8F7D288F3AE38D153E512F94A96A5FCAEDC07AC44DF847`
+  `lore.exe` hash is `8007401329b8fb4e5da4014e96e93dba69ad85d727f3cde303620f4182742a55`
   and its `lore-desktop.exe` hash is
-  `8AFFBCA51860E57FE382CBF45D0EA6625BD35FA22E465A10DAF8A9F5B9393EAF`,
+  `00149b4e0af7b190637866047bd2acccf584e4ae7a3eb7506222bc534d73cf1f`,
   both matching `build/release`.
 - The installed dashboard attached a temporary project, served its assets,
   recorded a note and a handoff, refused a foreign origin with 403, and saved a
@@ -115,3 +115,7 @@ and Inno Setup 6.
 - The installed CLI passed `lore init`, a clean `lore sync`, and `lore doctor`
   with every check OK in a fresh temporary project. On a deliberately failing
   project, `lore doctor --json` exits 1; `lore import --help` exits 0.
+- With `.aider.chat.history.md` present as a directory, installed `lore sync`
+  reported `aider transcript ... is not a file` instead of treating Aider as
+  unused.
+- `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
