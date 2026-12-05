@@ -87,11 +87,12 @@ func Serve(root string, in io.Reader, out io.Writer) error {
 func handle(root string, req request) (any, *rpcError) {
 	switch req.Method {
 	case "initialize":
+		exe, _ := os.Executable()
 		return map[string]any{
 			"protocolVersion": protocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "lore", "version": "1.0.0"},
-			"instructions":    render.Prompt(root),
+			"instructions":    render.Prompt(root, exe),
 		}, nil
 	case "ping":
 		return map[string]any{}, nil

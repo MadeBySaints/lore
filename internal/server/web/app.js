@@ -35,14 +35,15 @@ function markdown(src) {
   let list = false, code = false, fence = [];
   const closeList = () => { if (list) { out.push("</ul>"); list = false; } };
   for (const raw of lines) {
-    // Lore's managed-block markers are bookkeeping, not prose.
-    if (/^\s*<!--.*-->\s*$/.test(raw)) continue;
     if (raw.trim().startsWith("```")) {
       if (code) { out.push("<pre><code>" + esc(fence.join("\n")) + "</code></pre>"); fence = []; code = false; }
       else { closeList(); code = true; }
       continue;
     }
     if (code) { fence.push(raw); continue; }
+    // Lore's managed-block markers are bookkeeping, not prose. Check this after
+    // the fence branch so a comment inside a code block is preserved.
+    if (/^\s*<!--.*-->\s*$/.test(raw)) continue;
     const line = raw.trim();
     if (!line) { closeList(); continue; }
     let m;

@@ -83,7 +83,8 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 	if useLock {
 		lock, err := fsutil.Acquire(filepath.Join(root, ".lore", "sync.lock"))
 		if errors.Is(err, fsutil.ErrLocked) {
-			return Result{Root: root, LastSync: now, Skipped: true}, nil
+			// Do not claim a sync time or zero counts: no work was done.
+			return Result{Root: root, Skipped: true}, nil
 		}
 		if err != nil {
 			return Result{}, err
@@ -129,7 +130,8 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 	if snapErr != nil {
 		return result, snapErr
 	}
-	docs, err := render.Bank(root, st, snap, now)
+	exe, _ := os.Executable()
+	docs, err := render.Bank(root, st, snap, now, exe)
 	if err != nil {
 		return result, err
 	}
@@ -341,11 +343,12 @@ func HandleHook(root string, in HookInput) (string, error) {
 	if in.HookEventName != "SessionStart" {
 		return "", nil
 	}
+	exe, _ := os.Executable()
 	payload := map[string]any{
 		"suppressOutput": true,
 		"hookSpecificOutput": map[string]any{
 			"hookEventName":     "SessionStart",
-			"additionalContext": render.Prompt(root),
+			"additionalContext": render.Prompt(root, exe),
 		},
 	}
 	out, err := json.Marshal(payload)

@@ -134,13 +134,17 @@ func cmdInit(args []string) {
 	fmt.Printf("Memory:  AGENTS.md, wiki.md, index.md\n")
 	fmt.Printf("Claude Code hooks: %s\n", onOff(result.ClaudeHooks))
 	fmt.Printf("Claude MCP:        %s (.mcp.json)\n", onOff(result.ClaudeMCP))
-	fmt.Printf("Freebuff MCP:      %s (.agents/mcp.json)\n", onOff(result.FreebuffMCP))
-	fmt.Printf("Indexed: %d files, %d sessions, %d notes\n", result.Files, result.Sessions, result.Notes)
-	if len(result.Created) > 0 {
-		fmt.Printf("Created: %s\n", strings.Join(result.Created, ", "))
+	if result.ClaudeMCP {
+		fmt.Println("Approve Lore once in Claude Code with /mcp.")
 	}
+	fmt.Printf("Freebuff MCP:      %s (.agents/mcp.json)\n", onOff(result.FreebuffMCP))
 	if result.Skipped {
 		fmt.Println("Sync skipped: another Lore process is already writing this project.")
+	} else {
+		fmt.Printf("Indexed: %d files, %d sessions, %d notes\n", result.Files, result.Sessions, result.Notes)
+		if len(result.Created) > 0 {
+			fmt.Printf("Created: %s\n", strings.Join(result.Created, ", "))
+		}
 	}
 }
 
@@ -209,7 +213,8 @@ func cmdPrompt(args []string) {
 	fs := flag.NewFlagSet("prompt", flag.ExitOnError)
 	project := fs.String("project", "", "project folder")
 	fs.Parse(args)
-	fmt.Println(render.Prompt(projectRoot(*project)))
+	exe, _ := os.Executable()
+	fmt.Println(render.Prompt(projectRoot(*project), exe))
 }
 
 // splitRememberArgs accepts --project and --json anywhere, so both

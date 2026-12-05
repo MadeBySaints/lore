@@ -39,7 +39,7 @@ go build -o build\lore.exe .\cmd\lore
 
 ```powershell
 .\bin\package-go-windows.ps1
-.\build\installer\LoreGo-Setup-1.0.0.exe --silent
+.\build\installer\LoreGo-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
 `bin/package-go-windows.ps1` needs Go 1.23 or newer and Inno Setup 6; if `rsrc` is on `PATH` it embeds the Lore icon, otherwise it builds without it. The setup script (`pkgbuild/windows-go.iss`) is per-user, installs to `%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and an Add/Remove Programs entry, and never touches a 0.8 `Programs\Lore` install. Uninstall from Add/Remove Programs.
@@ -67,11 +67,11 @@ From a terminal:
 
 ## Agents
 
-**Claude Code.** Lore merges five hooks into the project's `.claude/settings.local.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact` and `SessionEnd`. They use exec form (absolute executable plus an argument array), so no shell quoting is involved. `SessionStart` returns a short note naming the three files and how to use them; every other hook starts a detached `lore sync` so the session never waits. Existing settings and unrelated hooks are kept. Lore also registers its MCP server in the project `.mcp.json`, so Claude Code can call `lore_context`, `lore_remember`, `lore_search` and `lore_sync` instead of only reading the prompt. That file is gitignored because it names this machine's executable and project path.
+**Claude Code.** Lore merges five hooks into the project's `.claude/settings.local.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact` and `SessionEnd`. They use exec form (absolute executable plus an argument array), so no shell quoting is involved. `SessionStart` returns a short note naming the three files and how to use them; every other hook starts a detached `lore sync` so the session never waits. Existing settings and unrelated hooks are kept. Lore also registers its MCP server in the project `.mcp.json`, so Claude Code can call `lore_context`, `lore_remember`, `lore_search` and `lore_sync` instead of only reading the prompt. That file is gitignored because it names this machine's executable and project path. Claude Code asks for approval the first time; `/mcp` shows the server and lets you approve it.
 
 **Freebuff.** Freebuff has no lifecycle hook file. Lore therefore injects the prompt the way Freebuff reads one: through the managed block in `AGENTS.md`, which it loads when a chat starts. Lore also registers an MCP server in `.agents/mcp.json`, exposing `lore_context`, `lore_remember`, `lore_search` and `lore_sync`. Freebuff Desktop asks for approval the first time a project runs `.agents` servers.
 
-**Codex.** Codex reads `AGENTS.md`, so it gets the same prompt and can use `lore remember` or the MCP tools.
+**Codex.** Codex reads `AGENTS.md`, so it gets the same prompt. The prompt names Lore's absolute executable, so `lore remember` works even when `lore` is not on `PATH`; Codex has no Lore MCP registration.
 
 ## What Lore reads
 

@@ -152,6 +152,16 @@ func TestWikiKeepsItsCaps(t *testing.T) {
 	}
 }
 
+func TestPromptUsesTheAbsoluteExecutableWhenKnown(t *testing.T) {
+	prompt := Prompt("/home/dev/demo", `/opt/lore/lore`)
+	if !strings.Contains(prompt, "`/opt/lore/lore remember") {
+		t.Fatalf("prompt does not name the executable:\n%s", prompt)
+	}
+	if !strings.Contains(Prompt("/home/dev/demo"), "`lore remember") {
+		t.Fatal("prompt without an executable should fall back to lore")
+	}
+}
+
 func TestPromptNamesEveryFile(t *testing.T) {
 	prompt := strings.ReplaceAll(Prompt("/home/dev/demo"), `\`, "/")
 	for _, name := range bank.Files {

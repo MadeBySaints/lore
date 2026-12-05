@@ -5,4 +5,9 @@
 
 Read the first two before planning; they are kept short. The full session history is in {{.Journal}}, which `lore_search` (given a topic) reads and `lore_context mode=recent` summarises.
 
-Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Record durable decisions with the `lore_remember` tool, or `lore remember "<decision>" --project "{{.Root}}"` from a terminal. Lore updates these files itself; do not rewrite the generated sections between the lore markers.{{end}}
+Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
+{{if .Exe}}
+Record durable decisions with the `lore_remember` tool, or run `{{.Exe}} remember "<decision>" --project "{{.Root}}"` from a terminal (the `lore` command may not be on PATH).
+{{else}}
+Record durable decisions with the `lore_remember` tool, or `lore remember "<decision>" --project "{{.Root}}"` from a terminal.
+{{end}}{{end}}

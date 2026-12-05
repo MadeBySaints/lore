@@ -45,19 +45,26 @@ type Docs struct {
 
 // Prompt is the small session-start note. It names the files and says how to
 // use them, and is what hooks inject and AGENTS.md carries for agents without
-// hooks.
-func Prompt(root string) string {
-	body, err := execute("prompt", promptData{
+// hooks. exe is optional; when it is known the note gives the absolute command,
+// because a freshly installed Lore is not necessarily on PATH.
+func Prompt(root string, exe ...string) string {
+	data := promptData{
 		Wiki:    filepath.Join(root, bank.WikiFile),
 		Index:   filepath.Join(root, bank.IndexFile),
 		Agents:  filepath.Join(root, bank.AgentsFile),
 		Journal: bank.JournalPath(root),
 		Root:    root,
-	})
+	}
+	if len(exe) > 0 {
+		data.Exe = exe[0]
+	}
+	body, err := execute("prompt", data)
 	if err != nil {
 		return "Lore keeps this project's memory in " + bank.WikiFile + " and " + bank.IndexFile + "."
 	}
-	return body
+	// The agent block adds its own blank line, so a trailing newline here would
+	// leave two before the end marker.
+	return strings.TrimRight(body, "\n")
 }
 
 // AgentBlock is the managed section placed in AGENTS.md.
@@ -73,15 +80,20 @@ func AgentBlock(root string) string {
 	return body
 }
 
-// Bank renders every generated document for one project.
-func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (Docs, error) {
+// Bank renders every generated document for one project. exe is optional; it
+// lets the prompt name the absolute binary when Lore is not on PATH.
+func Bank(root string, st *state.State, snap project.Snapshot, now time.Time, exe ...string) (Docs, error) {
 	notes, _ := notesBlock(st.Notes)
 	docs := Docs{}
 	var err error
+	prompt := Prompt(root)
+	if len(exe) > 0 {
+		prompt = Prompt(root, exe[0])
+	}
 	if docs.Agent, err = execute("agent", agentData{
 		Start:  bank.StartMarker,
 		End:    bank.EndMarker,
-		Prompt: Prompt(root),
+		Prompt: prompt,
 	}); err != nil {
 		return Docs{}, err
 	}
@@ -138,6 +150,7 @@ type promptData struct {
 	Agents  string
 	Journal string
 	Root    string
+	Exe     string
 }
 
 type wikiData struct {
