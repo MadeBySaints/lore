@@ -54,6 +54,11 @@ func (c Counts) Total() int {
 	return c.NotesAdded + c.HandoffsAdded + c.SessionsAdded + c.SessionsMerged
 }
 
+// Skipped is the number of records that were already present or could not fit.
+func (c Counts) Skipped() int {
+	return c.NotesSkipped + c.HandoffsSkipped + c.SessionsSkipped
+}
+
 // New builds a redacted archive from a loaded state. The project is only a
 // display name; no absolute path is written.
 func New(project string, st *state.State, now time.Time) Archive {
@@ -181,7 +186,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 			}
 			// Equal record counts do not prove equal information. Keep every
 			// non-empty target field and add only what the archive can supply.
-			session = mergeSession(old, session)
+			session = state.MergeSession(old, session)
 		}
 		fresh = append(fresh, session)
 	}
@@ -201,7 +206,7 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 			counts.SessionsSkipped++
 			continue
 		}
-		if sameSession(old, session) {
+		if state.SameSession(old, session) {
 			counts.SessionsSkipped++
 			continue
 		}
@@ -258,93 +263,6 @@ func Merge(st *state.State, in Archive, now time.Time) Counts {
 		})
 	}
 	return counts
-}
-
-// mergeSession augments an existing digest instead of replacing it. Target
-// fields are never blanked or shortened; the archive fills gaps, adds unseen
-// list entries and may raise the record count. A later normal sync can still
-// refresh the digest from its own transcript.
-func mergeSession(old, in transcripts.Session) transcripts.Session {
-	out := old
-	out.Records = max(out.Records, in.Records)
-	if out.Started.IsZero() {
-		out.Started = in.Started
-	}
-	if out.Ended.IsZero() {
-		out.Ended = in.Ended
-	}
-	if out.File == "" {
-		out.File = in.File
-	}
-	if out.Title == "" {
-		out.Title = in.Title
-	}
-	if out.Did == "" {
-		out.Did = in.Did
-	}
-	if out.Model == "" {
-		out.Model = in.Model
-	}
-	if out.Execution == "" {
-		out.Execution = in.Execution
-	}
-	if out.Commit == "" {
-		out.Commit = in.Commit
-	}
-	if out.CommitSubject == "" {
-		out.CommitSubject = in.CommitSubject
-	}
-	out.Asked = mergeStrings(out.Asked, in.Asked, 4)
-	out.Files = mergeStrings(out.Files, in.Files, 50)
-	out.Changed = mergeStrings(out.Changed, in.Changed, 50)
-	out.Read = mergeStrings(out.Read, in.Read, 50)
-	out.ChangedMore = max(out.ChangedMore, in.ChangedMore)
-	out.ReadMore = max(out.ReadMore, in.ReadMore)
-	return out
-}
-
-func mergeStrings(a, b []string, maxItems int) []string {
-	out := append([]string(nil), a...)
-	if len(out) >= maxItems {
-		return out
-	}
-	seen := make(map[string]bool, len(out)+len(b))
-	for _, value := range out {
-		seen[value] = true
-	}
-	for _, value := range b {
-		if value == "" || seen[value] {
-			continue
-		}
-		out = append(out, value)
-		seen[value] = true
-		if len(out) == maxItems {
-			break
-		}
-	}
-	return out
-}
-
-func sameSession(a, b transcripts.Session) bool {
-	return a.ID == b.ID && a.Source == b.Source && a.File == b.File &&
-		a.Started.Equal(b.Started) && a.Ended.Equal(b.Ended) &&
-		a.Title == b.Title && equalStrings(a.Asked, b.Asked) && a.Did == b.Did &&
-		equalStrings(a.Files, b.Files) && equalStrings(a.Changed, b.Changed) &&
-		equalStrings(a.Read, b.Read) && a.ChangedMore == b.ChangedMore &&
-		a.ReadMore == b.ReadMore && a.Model == b.Model && a.Execution == b.Execution &&
-		a.Commit == b.Commit && a.CommitSubject == b.CommitSubject && a.Records == b.Records
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func noteKey(text string) string {

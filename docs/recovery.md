@@ -16,6 +16,7 @@ and how to recover without deleting a note or a handoff.
 | `.lore/sync.lock` | The one-writer lock shared by the watcher, hooks, MCP and dashboard. It is transient. | No. |
 | `.lore/conflicts/` | Copies of managed blocks that a person edited outside Lore, kept before the next sync replaces them. | Yes; these are user text. |
 | `.lore/state.json.bak` | The original file saved once when Lore migrates an older state schema. | Yes, until the migration is accepted. |
+| `.lore/state.json.pre-import` | The state from before the most recent import that changed the project. | Optional; useful for rollback. |
 | `.lore/instruction-blocks.json` | Hashes of the managed blocks in the other agent instruction files. | Optional; rebuilt by init/doctor. |
 | `.lore/bin/lore`, `.lore/bin/lore.cmd` | Project-local launcher used by the committed prompt. | It names the current executable; rerun `lore init` after moving a project. |
 

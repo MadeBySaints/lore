@@ -435,8 +435,7 @@ func cmdImport(args []string) {
 	}
 	counts := result.Counts
 	fmt.Printf("Imported into %s: %d notes, %d handoffs, %d sessions added; %d sessions merged; %d skipped.\n",
-		root, counts.NotesAdded, counts.HandoffsAdded, counts.SessionsAdded, counts.SessionsMerged,
-		counts.NotesSkipped+counts.HandoffsSkipped+counts.SessionsSkipped)
+		root, counts.NotesAdded, counts.HandoffsAdded, counts.SessionsAdded, counts.SessionsMerged, counts.Skipped())
 }
 
 func cmdContext(args []string) {

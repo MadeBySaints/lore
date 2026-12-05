@@ -47,8 +47,6 @@ type Result struct {
 // from JSON mode so a caller cannot accidentally mix the envelope with a
 // summary.
 type ExportResult struct {
-	Root     string `json:"root"`
-	Project  string `json:"project"`
 	Notes    int    `json:"notes"`
 	Handoffs int    `json:"handoffs"`
 	Sessions int    `json:"sessions"`
@@ -79,8 +77,6 @@ func Export(root string, now time.Time) (ExportResult, error) {
 		return ExportResult{}, err
 	}
 	return ExportResult{
-		Root:     resolved,
-		Project:  a.Project,
 		Notes:    len(a.Notes),
 		Handoffs: len(a.Handoffs),
 		Sessions: len(a.Sessions),
@@ -115,6 +111,13 @@ func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
 	result := ImportResult{Root: resolved, Counts: counts}
 	if counts.Total() == 0 {
 		return result, nil
+	}
+	// Keep the pre-import state so a failed bank refresh does not leave the
+	// target with no way back. This is separate from the schema migration .bak.
+	if raw, err := os.ReadFile(state.Path(resolved)); err == nil {
+		if err := fsutil.Write(state.Path(resolved)+".pre-import", raw); err != nil {
+			return ImportResult{}, err
+		}
 	}
 	if err := st.Save(resolved); err != nil {
 		return ImportResult{}, err

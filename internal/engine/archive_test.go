@@ -1,10 +1,13 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"lore/internal/fsutil"
 	"lore/internal/state"
 	"lore/internal/transcripts"
 )
@@ -87,6 +90,48 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 	if again.Counts.Total() != 0 {
 		t.Fatalf("re-import changed the project: %+v", again.Counts)
+	}
+}
+
+func TestImportFailsWhenTheProjectIsLocked(t *testing.T) {
+	target := demoProject(t)
+	lock, err := fsutil.Acquire(filepath.Join(target, ".lore", "sync.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Release()
+	raw := []byte(`{"format":"lore-memory","version":1,"notes":[{"at":"2026-12-05T12:00:00Z","text":"locked note"}]}`)
+	if _, err := Import(target, raw, time.Now()); err == nil {
+		t.Fatal("Import ignored the project lock")
+	}
+	st, err := state.Load(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Notes) != 0 {
+		t.Fatalf("a locked import changed state: %+v", st.Notes)
+	}
+}
+
+func TestImportKeepsAPreImportStateCopy(t *testing.T) {
+	target := demoProject(t)
+	now := time.Date(2026, 12, 5, 18, 0, 0, 0, time.UTC)
+	if _, err := Sync(target, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, added, err := Remember(target, "target-only note", now); err != nil || !added {
+		t.Fatalf("Remember = %v, %v", added, err)
+	}
+	raw := []byte(`{"format":"lore-memory","version":1,"notes":[{"at":"2026-12-05T18:00:00Z","text":"imported note"}]}`)
+	if _, err := Import(target, raw, now); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := os.ReadFile(state.Path(target) + ".pre-import")
+	if err != nil {
+		t.Fatalf("pre-import state missing: %v", err)
+	}
+	if !strings.Contains(string(backup), "target-only note") || strings.Contains(string(backup), "imported note") {
+		t.Fatalf("pre-import copy = %s", backup)
 	}
 }
 

@@ -204,6 +204,96 @@ func (s *State) MergeSessions(in []transcripts.Session) {
 	// for good. Rendering limits how many are shown, not how many are kept.
 }
 
+// MergeSession augments an existing session digest instead of replacing it.
+// Target fields are never blanked or shortened; the incoming digest fills gaps,
+// adds unseen list entries and may raise the record count. The normal sync path
+// uses MergeSessions; this helper is for an imported, independently sourced
+// digest with the same provider/session identity.
+func MergeSession(old, incoming transcripts.Session) transcripts.Session {
+	out := old
+	out.Records = max(out.Records, incoming.Records)
+	if out.Started.IsZero() {
+		out.Started = incoming.Started
+	}
+	if out.Ended.IsZero() {
+		out.Ended = incoming.Ended
+	}
+	if out.File == "" {
+		out.File = incoming.File
+	}
+	if out.Title == "" {
+		out.Title = incoming.Title
+	}
+	if out.Did == "" {
+		out.Did = incoming.Did
+	}
+	if out.Model == "" {
+		out.Model = incoming.Model
+	}
+	if out.Execution == "" {
+		out.Execution = incoming.Execution
+	}
+	if out.Commit == "" {
+		out.Commit = incoming.Commit
+	}
+	if out.CommitSubject == "" {
+		out.CommitSubject = incoming.CommitSubject
+	}
+	out.Asked = mergeStrings(out.Asked, incoming.Asked, 4)
+	out.Files = mergeStrings(out.Files, incoming.Files, 50)
+	out.Changed = mergeStrings(out.Changed, incoming.Changed, 50)
+	out.Read = mergeStrings(out.Read, incoming.Read, 50)
+	out.ChangedMore = max(out.ChangedMore, incoming.ChangedMore)
+	out.ReadMore = max(out.ReadMore, incoming.ReadMore)
+	return out
+}
+
+// SameSession reports whether two digests carry the same displayable fields.
+// It is used to avoid counting an idempotent import as a merge.
+func SameSession(a, b transcripts.Session) bool {
+	return a.ID == b.ID && a.Source == b.Source && a.File == b.File &&
+		a.Started.Equal(b.Started) && a.Ended.Equal(b.Ended) &&
+		a.Title == b.Title && equalStrings(a.Asked, b.Asked) && a.Did == b.Did &&
+		equalStrings(a.Files, b.Files) && equalStrings(a.Changed, b.Changed) &&
+		equalStrings(a.Read, b.Read) && a.ChangedMore == b.ChangedMore &&
+		a.ReadMore == b.ReadMore && a.Model == b.Model && a.Execution == b.Execution &&
+		a.Commit == b.Commit && a.CommitSubject == b.CommitSubject && a.Records == b.Records
+}
+
+func mergeStrings(a, b []string, maxItems int) []string {
+	out := append([]string(nil), a...)
+	if len(out) >= maxItems {
+		return out
+	}
+	seen := make(map[string]bool, len(out)+len(b))
+	for _, value := range out {
+		seen[value] = true
+	}
+	for _, value := range b {
+		if value == "" || seen[value] {
+			continue
+		}
+		out = append(out, value)
+		seen[value] = true
+		if len(out) == maxItems {
+			break
+		}
+	}
+	return out
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // AddNote records a note once. It returns false for an empty or duplicate note.
 // The text is redacted before it is stored: wiki.md is committed, and a note is
 // the most likely place for a pasted credential to reach it.

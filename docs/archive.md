@@ -91,10 +91,10 @@ encrypted.
 - A malformed archive is rejected; the target state is left untouched.
 - Import waits briefly for Lore's project lock. If another process holds it, the
   import fails rather than interleaving; retry after the sync finishes.
-- Import writes the merged state before refreshing the bank. If the refresh
-  fails, the records are already in `.lore/state.json`; fix the reported error
-  and run `lore sync`. A state backup from before the import is not created
-  automatically, so export a backup first if the target's history is important.
+- Import writes a pre-import copy to `.lore/state.json.pre-import` before it
+  changes state, then writes the merged state and refreshes the bank. If the
+  refresh fails, restore that copy or fix the reported error and run `lore sync`.
+  Each import that changes state replaces the pre-import copy.
 
 For state-file recovery and migration of an older `.lore/state.json`, see
 [recovery.md](recovery.md).

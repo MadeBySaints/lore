@@ -72,6 +72,20 @@ are stored, because `wiki.md` is committed while the transcript they came from
 is not. Schema 2 adds `handoffs`, `forgotten` (source+session tombstones) and
 `blocks` (managed-block hashes for conflict detection).
 
+### Portable archive
+
+`internal/archive` is the format seam for `lore export` and `lore import`: a
+versioned `lore-memory` JSON envelope containing notes, handoffs and session
+digests, with provider paths, stamps and block hashes deliberately excluded.
+Notes and handoffs are normalized by `state`, and matching sessions are augmented
+field-by-field so an import cannot blank or shorten a target digest. Target
+handoffs are never evicted at the 50-record cap; imported records fill only free
+capacity. Import validates the envelope before touching a project, runs under
+`sync.lock`, writes `.lore/state.json.pre-import`, saves the merged state and
+refreshes the bank. A target forget tombstone wins. `docs/archive.md` is the
+operator contract; `internal/archive` and `internal/engine` cover round trips,
+redaction, cap pressure, empty and richer digests, and lock rejection.
+
 ### Transcripts
 
 `collect.go` defines the `source` seam and the shared cursor: a transcript is
