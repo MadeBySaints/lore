@@ -1,10 +1,10 @@
 # Lore 1.0 release review
 
 Reviewed 5 December 2026. Scope: the full `main...briefing` diff, plus the
-release build and installed package. At review start the diff was 60 files,
-6,428 insertions and 453 deletions; this record also covers the fixes and
-evidence added by the review itself. The review was read-only before fixes; the
-fixes below are now on `briefing`.
+release build and installed package. The release diff was 273 files, 14,991
+insertions and 19,451 deletions; this record also covers the fixes and evidence
+added by the review itself. The review was read-only before fixes; the fixes
+below are now on `main`.
 
 ## Fixed in this pass
 
@@ -20,6 +20,7 @@ fixes below are now on `briefing`.
 | A transcript whose read failed was still stamped, so the next sync skipped it and the diagnostic vanished. | Failed transcript reads are not cached. Aider, Gemini and Freebuff retry on every sync until readable, and matched coverage is recorded only after a parse succeeds. `TestAiderLockedHistoryIsRetried`, the two-sync malformed Gemini test and the Freebuff invalid-JSON test cover it. |
 | Gemini recorded `matched` coverage before parsing, so an empty or malformed file looked read. | `coverMatched` runs only after a session produces records. Existing Gemini and Aider ownership tests still pass. |
 | Project discovery stripped leading and trailing whitespace from git paths. | Exact `git ls-files -z` paths are no longer trimmed in `internal/project/gitmap.go` and `scan.go`. |
+| A worktree session was dropped on macOS and Windows CI because git reported the worktree's real path while the transcript recorded a symlinked or short temp path. | `canonicalPath` resolves both sides before matching, and the worktree test prints the root, worktree and git list when it fails. The new GitHub Actions matrix passes on Ubuntu, macOS and Windows. |
 | The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
 | `lore import --help` treated `--help` as an archive path. | The manual parser prints usage and exits 0. Verified against the installed binary. |
 | The dashboard's Handoff save had no network-error feedback, the dialog had no dialog semantics or Escape close, and the 15-second status refresh rebuilt the composer and dropped a note being typed. | Added error feedback, dialog semantics, Escape/focus return, and draft/focus preservation across refresh. Checked in the installed dashboard: a note saved through the UI. |
@@ -50,6 +51,7 @@ fixes below are now on `briefing`.
 - `gofmt -l cmd internal`: clean.
 - `go vet ./...`: passes.
 - `go test -count=1 ./...`: passes.
+- GitHub Actions CI on Ubuntu, macOS and Windows: passes for the release commit.
 - `node --check internal/server/web/app.js`: passes.
 - `git diff --check`: passes.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
@@ -69,6 +71,10 @@ fixes below are now on `briefing`.
   reported the read failure. A partly valid Gemini transcript and a malformed
   Freebuff chat are reported and do not add matched coverage.
 
-The reviewed build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`;
-both installed hashes match `build/release`. Nothing was merged, pushed or
-tagged.
+The final build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`.
+The installed `lore.exe` hash is
+`9aa50dd942c108da1309eae5de76cda75407e86da4bde9899a0a3084b29b4847` and
+`lore-desktop.exe` is
+`d39a29e751e42a00fe1b9d42cfd9739404cdb0f86e6ac72c50c8d05cd3d83eac`, both
+matching `build/release`. Lore 1.0.0 is merged into `main` and tagged with the
+annotated tag `v1.0.0`; the tag message includes `Board: bh-6a424c4e`.

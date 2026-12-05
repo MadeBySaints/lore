@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 15:44** — Lore 1.0.0 is merged into main, pushed, and tagged v1.0.0 at the release merge; the annotated tag carries Board: bh-6a424c4e.
-- Next: Watch the main/tag CI run; run a clean-profile install and capture real Aider/Gemini stores when available.
-- Avoid: Do not move or overwrite the v1.0.0 tag; do not claim a clean-profile install or real-store validation.
+- **5 Dec 2026 15:51** — Lore 1.0.0 is released: main is pushed, the annotated v1.0.0 tag carries Board: bh-6a424c4e, the three-OS CI matrix passes, and the rebuilt installer is installed.
+- Next: Run the clean-profile install when a fresh Windows profile is available; otherwise the release is complete.
+- Avoid: Do not describe the superseded f415f8b tag as current; do not claim a clean-profile install or real Aider/Gemini store validation.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 

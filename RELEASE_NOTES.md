@@ -81,14 +81,16 @@ and Inno Setup 6.
   fresh Windows profile could not be created on this host.
 - `go test -race` was not run because this Windows host has no C compiler
   (CGO is disabled). The regular test suite, vet, formatting, JavaScript syntax
-  check and installed package smoke test pass.
+  check, installed package smoke test and GitHub Actions CI on Ubuntu, macOS and
+  Windows pass.
 - The package was reviewed before release. The review found and this build fixes
   first-install marker-prose replacement, duplicate blocks after a bare managed
   pair, unmatched-marker appends, `doctor --json` success on a failing report,
   HTTP 200 on failed dashboard writes, world-readable exports on Unix, silent
     unreadable Aider, Gemini and Freebuff stores, inaccurate Gemini matched
   coverage, a tray message loop that could migrate off its window thread,
-  leading and trailing whitespace being stripped from git paths, unchecked
+  leading and trailing whitespace being stripped from git paths, symlinked or
+  short worktree paths being missed on macOS and Windows, unchecked
   substitutions in the installed-package test, `lore import --help`, and
   dashboard refresh dropping a note being typed. The review record is in
   [`docs/release-review.md`](docs/release-review.md).
@@ -98,15 +100,16 @@ and Inno Setup 6.
 - `gofmt -l cmd internal` is clean.
 - `go vet ./...` passes.
 - `go test -count=1 ./...` passes.
+- GitHub Actions CI passes on Ubuntu, macOS and Windows for the release commit.
 - `node --check internal/server/web/app.js` passes.
 - `go build` produces both release binaries.
 - `bin/test-installed-cli.ps1` builds an isolated installer, installs it into a
   temporary folder, exercises init, targets, hooks, status, doctor, handoff,
   search, archive export/import, a clean second sync and uninstall cleanup.
 - The rebuilt package is installed under `%LOCALAPPDATA%\Programs\LoreGo`; its
-  `lore.exe` hash is `2306e960d12efcb3e642eee21f45d0c2746bff482c35d986cdf88ab6b7738cd0`
+  `lore.exe` hash is `9aa50dd942c108da1309eae5de76cda75407e86da4bde9899a0a3084b29b4847`
   and its `lore-desktop.exe` hash is
-  `36ca2191312532f0f4996f53f10cddd8855b9bf88112f9dfa580538359e403b2`,
+  `d39a29e751e42a00fe1b9d42cfd9739404cdb0f86e6ac72c50c8d05cd3d83eac`,
   both matching `build/release`.
 - The installed dashboard attached a temporary project, served its assets,
   recorded a note and a handoff, refused a foreign origin with 403, and saved a
@@ -124,3 +127,10 @@ and Inno Setup 6.
   A partly valid Gemini transcript and a malformed Freebuff chat are reported,
   and neither adds matched coverage.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
+
+## Release
+
+Lore 1.0.0 is merged into `main` and tagged with the annotated tag `v1.0.0`.
+The tag message includes `Board: bh-6a424c4e`. The release commit passed CI on
+Ubuntu, macOS and Windows, and the rebuilt installer is installed with hashes
+matching `build/release`.
