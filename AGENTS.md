@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 11:29 · buffy** — The briefing rewrite is committed on briefing (609d532); go tests/vet, real sync, doctor, the recent byte budget and the rebuilt Windows installer pass. The installed app has not been run.
-- Next: Install build/installer/LoreGo-Setup-1.0.0.exe and test the dashboard, tray and installed CLI.; Review the branch diff before merging; nothing has been pushed.
-- Avoid: Do not restyle the dashboard; its look is deliberate.
+- **5 Dec 2026 13:55** — Memory export/import and the recovery guide are complete on briefing (HEAD b0d72a5); release binaries, the Windows installer and the installed app were rebuilt from this HEAD (SHA256 D738F764B884...); the isolated installed-CLI test passes including a session archive.
+- Next: Review the full main...briefing diff and finish the release gate; Test the dashboard, tray and a clean-profile install before merging
+- Avoid: Do not push, tag or merge without an explicit request
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
