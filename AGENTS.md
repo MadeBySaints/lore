@@ -15,7 +15,7 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 13:57** — Memory export/import and the recovery guide are complete; release binaries, the Windows installer and the installed app were rebuilt from the current code (SHA256 61CD4F4D...), and the isolated installed-CLI test passes including a session archive.
+- **5 Dec 2026 13:59** — Memory export/import and the recovery guide are complete; release binaries, the Windows installer and the installed app were rebuilt from the current code (SHA256 464501F1...), and the isolated installed-CLI test passes including a session archive.
 - Next: Review the full main...briefing diff and finish the release gate; Test the dashboard, tray and a clean-profile install before merging
 - Avoid: Do not push, tag or merge without an explicit request
 
