@@ -6,15 +6,15 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 16:46** — Lore 1.0.1 is rebuilt and installed in place on the current Windows profile; no clean-profile install is required. The installed CLI reports 1.0.1; doctor exits 0 with preserved-block warnings only.
-- Next: Use the installed 1.0.1 build; push and tag only if explicitly requested.
-- Avoid: Do not describe 1.0.1 as pushed or tagged; do not claim a clean-profile install or a new 1.0.1 CI run; dashboard and tray evidence is from the 1.0.0 build.
+- **5 Dec 2026 16:54** — Lore 1.0.1 is pushed to origin/main (a674981); CI run 47573679741 passed on Ubuntu, macOS and Windows. The installed 1.0.1 CLI reports 1.0.1 and no clean-profile install is required.
+- Next: Use the installed 1.0.1 build; create v1.0.1 only if explicitly requested.
+- Avoid: Do not claim a v1.0.1 tag exists; do not claim a clean-profile install; dashboard and tray evidence is from the 1.0.0 build.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
 ## Decisions and notes
 
-- **5 Dec 2026** — Lore 1.0.1 rebuilt and installed in place from c28bf69; no clean Windows profile is needed. Committed installer hash 6121c2f357e97795c6e7ccdeba23933fa13ed877bdbe20e9499f0e87e798046c; installed lore.exe 7800f176c656e71db78a746bce6e37f632bfbca7a25d6ad0a56433082e8d69fb and lore-desktop.exe 840dd39409b52e91c128287137c92ab87d726ef6cc096740ec93a6fefeca0863. The v1.0.0 tag remains at acf9d6e; 1.0.1 is not pushed or tagged.
+- **5 Dec 2026** — Lore 1.0.1 is pushed to origin/main at a674981; CI run 47573679741 passed on Ubuntu, macOS and Windows. No v1.0.1 tag was created and v1.0.0 remains at acf9d6e. The installed 1.0.1 build matches the built hashes and no clean Windows profile is required.
 - **5 Dec 2026** — Release-gate review fixed first-install marker prose loss, bare managed-block duplication, malformed-marker appends, doctor JSON exit status, dashboard write statuses, archive mode, Aider/Gemini diagnostics and coverage, project path whitespace, installed-test substitutions, import --help, and dashboard refresh draft loss.
 - **29 Nov 2026** — Recent sessions link to the first commit after them that touched their files, and lore_context mode=recent reports where the last work left off.
 - **29 Nov 2026** — Freebuff Cloud chats are counted and reported in the dashboard, status and wiki.md instead of silently missing; no local transcript exists for them.

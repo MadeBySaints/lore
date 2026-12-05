@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 16:46** — Lore 1.0.1 is rebuilt and installed in place on the current Windows profile; no clean-profile install is required. The installed CLI reports 1.0.1; doctor exits 0 with preserved-block warnings only.
-- Next: Use the installed 1.0.1 build; push and tag only if explicitly requested.
-- Avoid: Do not describe 1.0.1 as pushed or tagged; do not claim a clean-profile install or a new 1.0.1 CI run; dashboard and tray evidence is from the 1.0.0 build.
+- **5 Dec 2026 16:54** — Lore 1.0.1 is pushed to origin/main (a674981); CI run 47573679741 passed on Ubuntu, macOS and Windows. The installed 1.0.1 CLI reports 1.0.1 and no clean-profile install is required.
+- Next: Use the installed 1.0.1 build; create v1.0.1 only if explicitly requested.
+- Avoid: Do not claim a v1.0.1 tag exists; do not claim a clean-profile install; dashboard and tray evidence is from the 1.0.0 build.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 

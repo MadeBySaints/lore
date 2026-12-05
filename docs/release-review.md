@@ -58,8 +58,9 @@ below are now on `main`.
 - `go vet ./...`: passes.
 - `go test -count=1 ./...`: passes.
 - GitHub Actions CI on Ubuntu, macOS and Windows: passed for the 1.0.0
-  release-record commit (`acf9d6e`; source `d98e00b`). The 1.0.1 patch is local
-  and version-only, so it has no new CI run.
+  release-record commit (`acf9d6e`; source `d98e00b`) and for the pushed 1.0.1
+  commit (`a674981`, run
+  [47573679741](https://github.com/MadeBySaints/lore/actions/runs/47573679741)).
 - `node --check internal/server/web/app.js`: passes.
 - `git diff --check`: passes.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.

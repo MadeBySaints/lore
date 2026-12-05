@@ -105,8 +105,8 @@ and Inno Setup 6.
 - `go vet ./...` passes.
 - `go test -count=1 ./...` passes.
 - GitHub Actions CI passed on Ubuntu, macOS and Windows for the 1.0.0
-  release-record commit (`acf9d6e`; source `d98e00b`). The 1.0.1 patch is local
-  and version-only, so there is no new CI run for it.
+  release-record commit (`acf9d6e`; source `d98e00b`) and for the 1.0.1 push at
+  `a674981` (run [47573679741](https://github.com/MadeBySaints/lore/actions/runs/47573679741)).
 - `node --check internal/server/web/app.js` passes.
 - `go build` produces both release binaries.
 - `bin/test-installed-cli.ps1` builds an isolated installer, installs it into a
@@ -145,8 +145,8 @@ and Inno Setup 6.
 ### 1.0.1 patch build
 
 Version 1.0.1 is built from the final 1.0.0 source and installed over the
-existing per-user install. No clean Windows profile is needed. This patch build
-is local; it has not been pushed or given a new tag in this pass.
+existing per-user install. No clean Windows profile is needed. The patch is
+pushed to `origin/main` and has no new tag; `v1.0.0` remains unchanged.
 
 ### 1.0.0 release
 
