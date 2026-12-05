@@ -106,12 +106,17 @@ and Inno Setup 6.
 - `bin/test-installed-cli.ps1` builds an isolated installer, installs it into a
   temporary folder, exercises init, targets, hooks, status, doctor, handoff,
   search, archive export/import, a clean second sync and uninstall cleanup.
-- The rebuilt package is installed under `%LOCALAPPDATA%\Programs\LoreGo`; its
-  `lore.exe` hash is `d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058`
-  and its `lore-desktop.exe` hash is
-  `57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b`,
-  both matching `build/release`. The installer hash is
-  `4277276bed240121e645504d6f817ff02479caf8e108b141670bff86b2c46d31`.
+- The final binaries are in `build/release`: `lore.exe`
+  `cd3c3a08fec055b2b18844f98e6cc3a1d0c57944b50e6179830305422e2c09fd`,
+  `lore-desktop.exe`
+  `ea1437992534b28332685e23470d15fb51bde21d5d8593b98b40866d88fe8b90`.
+  The installer hash is
+  `91369b49e69b6f973a25f14ec4ab30b7149632f5b177912b85ff58a7119e27a5`.
+- The local installed copy is the previous build (`d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058` /
+  `57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b`)
+  because a Lore tray process was running during packaging. Close the tray and
+  rerun the installer to update it; the isolated installed-package test passes
+  against the final source.
 - The installed dashboard attached a temporary project, served its assets,
   recorded a note and a handoff, refused a foreign origin with 403, and saved a
   note through the dashboard UI. The installed tray's **Open** command path
@@ -131,19 +136,18 @@ and Inno Setup 6.
 
 ## Release
 
-Lore 1.0.0 is merged into `main` at commit `c2723e1` and tagged with the
-annotated tag `v1.0.0` (tag object `d8c94aa`). The tag message includes
-`Board: bh-6a424c4e`. The release commit passed CI on Ubuntu, macOS and
-Windows, and the rebuilt installer is installed with hashes matching
-`build/release`.
+Lore 1.0.0 is merged into `main` and tagged with the annotated tag `v1.0.0`
+on the commit carrying this release record. The tag message includes
+`Board: bh-6a424c4e`. The release source is `916fbff`; it passed CI on Ubuntu,
+macOS and Windows.
 
 ### Tag history
 
 The first tag object `57a44c0` was created on release merge `f415f8b`. Its new
-CI matrix failed on macOS and Windows, so it was never a valid release. Commit
-`7f853be` fixed worktree path aliases, and `ae62904` with `c2723e1` made a
-symlinked project root and new files relativize consistently. After a green
-three-OS matrix, `v1.0.0` was replaced with tag object `d8c94aa` on `c2723e1`.
-`75e71d2` was the intermediate green tag target; `dcda500` was its tag object.
-The tag had no release assets, and moving it was preferable to publishing a
-known-broken 1.0.0.
+CI matrix failed on macOS and Windows, so it was never a valid release. Commits
+`7f853be`, `ae62904` and `916fbff` fixed worktree aliases, symlinked project
+roots, new-file relativization and symlink escapes. After a green three-OS
+matrix, `v1.0.0` was replaced; `dcda500` on `75e71d2` and `d8c94aa` on
+`c2723e1` were intermediate targets. The final tag is on this release-record
+commit. The tag had no release assets, and moving it was preferable to
+publishing a known-broken 1.0.0.

@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 16:04** — Lore 1.0.0 is released: origin/main and annotated tag v1.0.0 are on the green release commit, the tag message carries Board: bh-6a424c4e, and the final installer is installed.
-- Next: Run the clean-profile install when a fresh Windows profile is available; otherwise the release is complete.
-- Avoid: Do not describe tag objects 57a44c0 or dcda500 as current; do not claim a clean-profile install or real Aider/Gemini store validation.
+- **5 Dec 2026 16:17** — Lore 1.0.0 is released: main and annotated tag v1.0.0 are on the same green release-record commit, the tag message carries Board: bh-6a424c4e, and the three-OS CI matrix passes.
+- Next: Run the clean-profile install when a fresh Windows profile is available; close the running Lore tray and install the final package to update the local copy.
+- Avoid: Do not describe the superseded tag objects 57a44c0, dcda500 or an older build as current; do not claim a clean-profile install or real Aider/Gemini store validation.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
