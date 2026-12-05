@@ -334,7 +334,7 @@ func (s *Server) handleHandoff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(body.Summary) == "" {
-		http.Error(w, "a handoff needs a summary", http.StatusBadRequest)
+		writeJSONError(w, http.StatusBadRequest, "a handoff needs a summary")
 		return
 	}
 	s.mu.Lock()
@@ -351,7 +351,7 @@ func (s *Server) handleHandoff(w http.ResponseWriter, r *http.Request) {
 		Source:  "dashboard",
 	}, time.Now())
 	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	s.mu.Lock()
@@ -405,6 +405,15 @@ func writeJSON(w http.ResponseWriter, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+// writeJSONError reports a failed write with a status the caller can trust;
+// a lock or an unreadable state file must not look like a successful save.
+func writeJSONError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
 // noStore keeps the dashboard and its assets out of the browser cache, so a

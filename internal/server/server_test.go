@@ -107,7 +107,11 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 		t.Fatalf("handoff failed: %v", handoff)
 	}
 	status = getJSON(t, server.URL+"/api/status")
-	if latest, _ := status["status"].(map[string]any)["handoff"].(string); latest != "The dashboard can record a handoff" {
+	statusBody, ok := status["status"].(map[string]any)
+	if !ok {
+		t.Fatalf("status payload has no status object: %v", status)
+	}
+	if latest, _ := statusBody["handoff"].(string); latest != "The dashboard can record a handoff" {
 		t.Fatalf("handoff did not reach status: %v", status)
 	}
 	file = getJSON(t, server.URL+"/api/file?name=wiki.md")
@@ -128,6 +132,50 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	}
 	if projects, _ := status["projects"].([]any); len(projects) != 1 {
 		t.Fatalf("detach dropped the project from the list: %v", status["projects"])
+	}
+}
+
+func TestHandoffAPIReportsInvalidAndFailedWrites(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+
+	if code := postCode(t, server.URL+"/api/handoff", map[string]string{"summary": " "}); code != http.StatusBadRequest {
+		t.Fatalf("empty handoff got %d", code)
+	}
+	if code := postCode(t, server.URL+"/api/handoff", map[string]string{"summary": "A real summary"}); code != http.StatusConflict {
+		t.Fatalf("detached handoff got %d", code)
+	}
+
+	if _, err := dashboard.Attach(root); err != nil {
+		t.Fatal(err)
+	}
+	statePath := filepath.Join(root, ".lore", "state.json")
+	if err := os.WriteFile(statePath, []byte("{not valid json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := postCode(t, server.URL+"/api/handoff", map[string]string{"summary": "A real summary"}); code != http.StatusInternalServerError {
+		t.Fatalf("failed handoff write got %d", code)
+	}
+
+	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/handoff", strings.NewReader(`{"summary":"A real summary"}`))
+	request.Host = "127.0.0.1"
+	request.Header.Set("Origin", "https://evil.example")
+	recorder := httptest.NewRecorder()
+	dashboard.Handler().ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin handoff got %d", recorder.Code)
 	}
 }
 
@@ -157,6 +205,20 @@ func getJSON(t *testing.T, url string) map[string]any {
 		t.Fatal(err)
 	}
 	return value
+}
+
+func postCode(t *testing.T, url string, body any) int {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.Post(url, "application/json", strings.NewReader(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	return response.StatusCode
 }
 
 func postJSON(t *testing.T, url string, body any) map[string]any {
