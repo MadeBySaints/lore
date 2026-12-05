@@ -35,6 +35,24 @@
   </div>
 </div>
 
+<div class="modal" id="handoff" role="dialog" aria-modal="true" aria-labelledby="handoffTitle">
+  <div class="sheet">
+    <header><h2 id="handoffTitle">Record a handoff</h2><button class="btn ghost" style="margin-left:auto" onclick="closeHandoff()">Close</button></header>
+    <div class="handoff-form">
+      <label>Summary<textarea id="handoffSummary" rows="3" maxlength="400" placeholder="Where did the work stop?"></textarea></label>
+      <div class="handoff-grid">
+        <label>Next<textarea id="handoffNext" rows="3" placeholder="One step per line"></textarea></label>
+        <label>Avoid<textarea id="handoffAvoid" rows="3" placeholder="One warning per line"></textarea></label>
+      </div>
+      <p class="hint">A handoff is the first thing the next session reads. Keep it short and concrete.</p>
+    </div>
+    <footer>
+      <span class="grow hint">Stored in wiki.md and AGENTS.md.</span>
+      <button class="btn" id="handoffSave" onclick="saveHandoff()">Save handoff</button>
+    </footer>
+  </div>
+</div>
+
 <script src="/app.js"></script>
 </body>
 </html>

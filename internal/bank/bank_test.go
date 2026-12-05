@@ -30,6 +30,14 @@ func TestEnsureCreatesTheThreeFiles(t *testing.T) {
 	}
 }
 
+func TestHashIgnoresLineEndings(t *testing.T) {
+	lf := "<!-- lore:start -->\nline\n<!-- lore:end -->"
+	crlf := strings.ReplaceAll(lf, "\n", "\r\n")
+	if bank.Hash(lf) != bank.Hash(crlf) {
+		t.Fatal("CRLF and LF copies of the same block hashed differently")
+	}
+}
+
 func TestSetBlockPreservesTextOutsideTheMarkers(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, bank.AgentsFile)
@@ -37,7 +45,7 @@ func TestSetBlockPreservesTextOutsideTheMarkers(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	changed, err := bank.SetBlock(path, render.AgentBlock(root))
+	changed, err := bank.SetBlock(path, render.AgentBlock())
 	if err != nil || !changed {
 		t.Fatalf("SetBlock = %v, %v", changed, err)
 	}
@@ -51,7 +59,7 @@ func TestSetBlockPreservesTextOutsideTheMarkers(t *testing.T) {
 	if !strings.Contains(text, bank.WikiFile) || !strings.Contains(text, bank.IndexFile) {
 		t.Fatal("prompt does not name the memory files")
 	}
-	changed, err = bank.SetBlock(path, render.AgentBlock(root))
+	changed, err = bank.SetBlock(path, render.AgentBlock())
 	if err != nil || changed {
 		t.Fatalf("second SetBlock changed the file again (%v)", err)
 	}
@@ -73,6 +81,21 @@ func TestSetBlockReplacesOnlyTheManagedSection(t *testing.T) {
 	}
 	if strings.Contains(text, "old") || !strings.Contains(text, "new") {
 		t.Fatalf("managed section was not replaced: %q", text)
+	}
+}
+
+func TestSetBlockRefusesAnUnmatchedManagedMarker(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, bank.WikiFile)
+	seed := "# Wiki\n\n" + bank.StartMarker + "\nold\n"
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bank.SetBlockExpected(path, "new", ""); err == nil {
+		t.Fatal("an unmatched managed marker was appended to instead of refused")
+	}
+	if text := read(t, path); text != seed {
+		t.Fatalf("a refused write changed the file:\n%s", text)
 	}
 }
 

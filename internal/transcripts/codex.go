@@ -79,6 +79,7 @@ type codexLine struct {
 func (c *collector) parseCodex(path, source string) (Session, bool) {
 	f, err := os.Open(path)
 	if err != nil {
+		c.storeError(source, path, err)
 		return Session{}, false
 	}
 	defer f.Close()
@@ -95,7 +96,6 @@ func (c *collector) parseCodex(path, source string) (Session, bool) {
 				c.coverOther(source)
 				return Session{}, false
 			}
-			c.coverMatched(source)
 			session.ID = line.Payload.ID
 			at := parseTime(line.Payload.Timestamp)
 			if !at.IsZero() {
@@ -149,6 +149,10 @@ func (c *collector) parseCodex(path, source string) (Session, bool) {
 				}
 			}
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		c.storeError(source, path, err)
+		return Session{}, false
 	}
 	if session.ID == "" || session.Records == 0 {
 		return Session{}, false

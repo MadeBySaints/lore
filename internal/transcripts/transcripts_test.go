@@ -200,6 +200,7 @@ func isolateTranscripts(t *testing.T) (claude, codex, freebuff string) {
 	t.Setenv("LORE_CODEX_DIR", codex)
 	t.Setenv("LORE_FREEBUFF_DIR", freebuff)
 	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 	return claude, codex, freebuff
 }
 
@@ -391,12 +392,16 @@ func TestFreebuffIgnoresOtherProjectsAndUnreadableChats(t *testing.T) {
 	// An object without a messages array is not a chat either.
 	writeText(t, filepath.Join(freebuff, "notesapp", "chats", "empty", "chat-messages.json"), `{"id":"empty"}`)
 
-	sessions, seen, _ := Collect(root, nil)
+	sessions, seen, diag := Collect(root, nil)
 	if len(sessions) != 0 {
 		t.Fatalf("got sessions from other projects or broken files: %+v", sessions)
 	}
-	if _, ok := seen[StampVersion+broken]; !ok {
-		t.Fatal("the unreadable chat was not stamped, so it would be retried forever")
+	if _, ok := seen[StampVersion+broken]; ok {
+		t.Fatal("the unreadable chat was stamped, so its diagnostic would disappear")
+	}
+	joined := strings.Join(diag.Issues, "\n")
+	if !strings.Contains(joined, "freebuff store") || !strings.Contains(joined, "broken") {
+		t.Fatalf("the unreadable chat was silent: %+v", diag.Issues)
 	}
 }
 

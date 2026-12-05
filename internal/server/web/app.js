@@ -66,13 +66,21 @@ function markdown(src) {
 }
 
 async function refresh() {
+  const draft = document.getElementById("note") ? document.getElementById("note").value : "";
   const data = await api("/api/status");
   state.status = data;
+  // The 15-second status refresh must not rebuild the composer under a
+  // keyboard user and drop what they are typing. Keep the draft too for the
+  // click that blurs the input just as the timer fires.
+  const active = document.activeElement;
+  if (active && active.id === "note") return;
   document.getElementById("projects").innerHTML = (data.projects || []).map(p =>
     '<button class="project' + (p.path === data.project ? " active" : "") + '" onclick="attach(' + JSON.stringify(p.path).replace(/"/g, "&quot;") + ')">' +
     esc(p.name) + '<small>' + esc(p.path) + '</small></button>').join("") ||
     '<div class="hint">No projects yet.</div>';
   render();
+  const input = document.getElementById("note");
+  if (input && draft) input.value = draft;
 }
 
 async function openProject(name) {
@@ -105,7 +113,8 @@ function render() {
     : "";
   main.innerHTML = banner + cloudNotice + issueNotice +
     '<header><div><h1>' + esc(status.name || "Project") + '</h1><div class="path">' + esc(data.project) + '</div></div>' +
-    '<div class="actions"><button class="btn ghost" onclick="syncNow()">Sync now</button>' +
+    '<div class="actions"><button class="btn" id="handoffOpen" onclick="openHandoff()">Handoff</button>' +
+    '<button class="btn ghost" onclick="syncNow()">Sync now</button>' +
     '<button class="btn ghost" onclick="detach()">Detach</button></div></header>' +
     '<div class="stats">' +
       '<div class="stat"><b>' + (status.sessions || 0) + '</b><span>Sessions</span></div>' +
@@ -154,6 +163,52 @@ async function addNote() {
   state.file = "wiki.md";
   await openProject("wiki.md");
 }
+
+function openHandoff() {
+  for (const id of ["handoffSummary", "handoffNext", "handoffAvoid"]) {
+    document.getElementById(id).value = "";
+  }
+  document.getElementById("handoff").classList.add("open");
+  document.getElementById("handoffSummary").focus();
+}
+
+function closeHandoff() {
+  document.getElementById("handoff").classList.remove("open");
+  document.getElementById("handoffOpen").focus();
+}
+
+async function saveHandoff() {
+  const summary = document.getElementById("handoffSummary").value.trim();
+  if (!summary) {
+    alert("A handoff needs a summary.");
+    document.getElementById("handoffSummary").focus();
+    return;
+  }
+  const button = document.getElementById("handoffSave");
+  button.disabled = true;
+  try {
+    const data = await api("/api/handoff", {
+      summary,
+      next: document.getElementById("handoffNext").value,
+      avoid: document.getElementById("handoffAvoid").value
+    });
+    if (data.error) { alert(data.error); return; }
+    closeHandoff();
+    await refresh();
+    state.file = "wiki.md";
+    await openProject("wiki.md");
+  } catch (error) {
+    alert("Could not save the handoff: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  if (document.getElementById("handoff").classList.contains("open")) closeHandoff();
+  else if (document.getElementById("picker").classList.contains("open")) closePicker();
+});
 
 async function openPicker() {
   document.getElementById("picker").classList.add("open");

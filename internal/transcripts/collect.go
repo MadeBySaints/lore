@@ -15,7 +15,7 @@ type source interface {
 }
 
 // allSources is also the order `lore status` reports coverage in.
-var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, desktopSource{}}
+var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, desktopSource{}, aiderSource{}, geminiSource{}}
 
 // StampVersion namespaces the cached stamps and the coverage census. Bumping it
 // makes every transcript be read once more, which is how existing projects pick
@@ -27,11 +27,12 @@ var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, deskt
 const StampVersion = "d5:"
 
 type collector struct {
-	root  string
-	known map[string]Stamp
-	seen  map[string]Stamp
-	out   []Session
-	diag  Diagnostics
+	root   string
+	known  map[string]Stamp
+	seen   map[string]Stamp
+	failed map[string]struct{}
+	out    []Session
+	diag   Diagnostics
 
 	// cover counts transcripts by ownership; worktrees are looked up only when
 	// a working directory falls outside the project folder.
@@ -47,7 +48,17 @@ func (c *collector) storeError(source, path string, err error) {
 	if err == nil || errors.Is(err, os.ErrNotExist) {
 		return
 	}
+	c.fail(path)
 	c.issue(fmt.Sprintf("%s store %s: %v", source, path, err))
+}
+
+// fail marks a transcript whose content could not be read. Its stamp is not
+// kept, so the next sync retries it and the diagnostic stays visible.
+func (c *collector) fail(path string) {
+	if c.failed == nil {
+		c.failed = map[string]struct{}{}
+	}
+	c.failed[path] = struct{}{}
 }
 
 // readDir lists a store directory. It stats first because on Windows reading a
@@ -88,7 +99,7 @@ func (c *collector) issue(text string) {
 // size and modification time match a known stamp are skipped; their digests
 // are already in the state.
 func Collect(root string, known map[string]Stamp) ([]Session, map[string]Stamp, Diagnostics) {
-	c := &collector{root: filepath.Clean(root), known: known, seen: map[string]Stamp{}}
+	c := &collector{root: filepath.Clean(root), known: known, seen: map[string]Stamp{}, failed: map[string]struct{}{}}
 	if c.known == nil {
 		c.known = map[string]Stamp{}
 	}
@@ -134,7 +145,12 @@ func (c *collector) coverage() []Coverage {
 
 func (c *collector) visit(path, source string, parse func(string, string) (Session, bool)) {
 	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
+	if err != nil {
+		c.storeError(source, path, err)
+		return
+	}
+	if info.IsDir() {
+		c.issue(fmt.Sprintf("%s transcript %s is not a file", source, path))
 		return
 	}
 	stamp := Stamp{Size: info.Size(), Mod: info.ModTime().UnixNano()}
@@ -143,8 +159,14 @@ func (c *collector) visit(path, source string, parse func(string, string) (Sessi
 	if prev, ok := c.known[key]; ok && prev == stamp {
 		return
 	}
+	session, ok := parse(path, source)
+	if _, failed := c.failed[path]; failed {
+		delete(c.seen, key)
+		return
+	}
 	c.coverSeen(source)
-	if session, ok := parse(path, source); ok && session.ID != "" {
+	if ok && session.ID != "" {
+		c.coverMatched(source)
 		c.out = append(c.out, session)
 	}
 }

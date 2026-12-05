@@ -19,6 +19,7 @@ import (
 	"lore/internal/bank"
 	"lore/internal/config"
 	"lore/internal/engine"
+	"lore/internal/state"
 )
 
 // The dashboard is three files under web/ so the styling, the behaviour and the
@@ -170,6 +171,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/detach", s.handleDetach)
 	mux.HandleFunc("/api/sync", s.handleSync)
 	mux.HandleFunc("/api/note", s.handleNote)
+	mux.HandleFunc("/api/handoff", s.handleHandoff)
 	mux.HandleFunc("/api/file", s.handleFile)
 	return loopback(mux)
 }
@@ -239,7 +241,7 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.Attach(body.Path)
 	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "result": result, "status": s.snapshot()})
@@ -268,13 +270,11 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := engine.Sync(root, time.Now())
 	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	if result.Skipped {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(http.StatusConflict)
-		writeJSON(w, map[string]any{
+		writeJSONStatus(w, http.StatusConflict, map[string]any{
 			"error":   "Another Lore process is writing this project; try again in a moment.",
 			"skipped": true,
 		})
@@ -308,13 +308,66 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	result, added, err := engine.Remember(root, body.Text, time.Now())
 	if err != nil {
-		writeJSON(w, map[string]any{"error": err.Error()})
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	s.mu.Lock()
 	s.last = result
 	s.mu.Unlock()
 	writeJSON(w, map[string]any{"ok": true, "added": added, "status": s.snapshot()})
+}
+
+func (s *Server) handleHandoff(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Summary string `json:"summary"`
+		Next    string `json:"next"`
+		Avoid   string `json:"avoid"`
+	}
+	if err := decode(r, &body); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(body.Summary) == "" {
+		writeJSONError(w, http.StatusBadRequest, "a handoff needs a summary")
+		return
+	}
+	s.mu.Lock()
+	root := s.root
+	s.mu.Unlock()
+	if root == "" {
+		http.Error(w, "no project attached", http.StatusConflict)
+		return
+	}
+	result, err := engine.Handoff(root, state.Handoff{
+		Summary: body.Summary,
+		Next:    splitLines(body.Next),
+		Avoid:   splitLines(body.Avoid),
+		Source:  "dashboard",
+	}, time.Now())
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.mu.Lock()
+	s.last = result
+	s.lastErr = ""
+	s.mu.Unlock()
+	writeJSON(w, map[string]any{"ok": true, "result": result, "status": s.snapshot()})
+}
+
+func splitLines(value string) []string {
+	var out []string
+	for _, line := range strings.Split(value, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			out = append(out, line)
+		}
+	}
+	return out
 }
 
 func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
@@ -347,8 +400,21 @@ func decode(r *http.Request, target any) error {
 }
 
 func writeJSON(w http.ResponseWriter, value any) {
+	writeJSONStatus(w, http.StatusOK, value)
+}
+
+// writeJSONError reports a failed write with a status the caller can trust;
+// a lock or an unreadable state file must not look like a successful save.
+func writeJSONError(w http.ResponseWriter, status int, message string) {
+	writeJSONStatus(w, status, map[string]string{"error": message})
+}
+
+func writeJSONStatus(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	if status != http.StatusOK {
+		w.WriteHeader(status)
+	}
 	_ = json.NewEncoder(w).Encode(value)
 }
 

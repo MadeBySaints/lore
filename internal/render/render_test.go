@@ -31,7 +31,7 @@ func sample() (*state.State, project.Snapshot, time.Time) {
 				Asked: []string{"Keep wiki.md short", "Move the digests to a journal"},
 				Did:   "Split the renderer out and capped the wiki at five headlines.",
 				Model: "opus", Changed: []string{"internal/render/render.go", "internal/engine/engine.go"},
-				Read: []string{"internal/state/state.go"}, Commit: "45d1408",
+				Read: []string{"internal/state/state.go"}, Commit: "45d1408", CommitSubject: "Split the renderer and cap the wiki",
 				File: "/home/dev/.claude/projects/-demo/s3.jsonl", Records: 42,
 			},
 			{
@@ -46,6 +46,10 @@ func sample() (*state.State, project.Snapshot, time.Time) {
 				Did: "Served the loopback dashboard from an embedded file system.", Execution: "local",
 			},
 		},
+		Handoffs: []state.Handoff{{
+			At: now, Source: "codex", Summary: "The renderer is split; the installer is untested.",
+			Next: []string{"Run the Windows installer"}, Avoid: []string{"Do not restyle the dashboard"},
+		}},
 		Diagnostics: transcripts.Diagnostics{CloudOnly: 2},
 	}
 	snap := project.Snapshot{
@@ -66,6 +70,20 @@ func sample() (*state.State, project.Snapshot, time.Time) {
 		},
 		TotalFiles: 15,
 		TotalLines: 2560,
+		Packages: []project.Package{
+			{Path: ".", Purpose: "Demo keeps a small project map."},
+			{Path: "internal/render", Purpose: "Render turns state into Markdown."},
+		},
+		Commands: []string{"go test ./...", "go build ./..."},
+		Tests:    3,
+		TestFolders: []project.TestFolder{
+			{Path: "internal/render", Files: 2},
+			{Path: "internal/state", Files: 1},
+		},
+		Branch: "main",
+		Commits: []project.CommitInfo{
+			{Hash: "45d1408", When: now.Add(-time.Hour), Subject: "Split the renderer and cap the wiki"},
+		},
 	}
 	return st, snap, now
 }
@@ -149,6 +167,50 @@ func TestWikiKeepsItsCaps(t *testing.T) {
 	}
 	if !strings.Contains(docs.Journal, "result 0") {
 		t.Fatalf("the journal dropped the newest digest:\n%s", docs.Journal)
+	}
+}
+
+func TestCommittedDocumentsRedactPackageCommitAndBranchSecrets(t *testing.T) {
+	token := "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+	st := &state.State{Version: state.Version, Sessions: []transcripts.Session{{
+		ID: "s1", Source: "codex", Title: "Land the queue", Did: "Landed it.",
+		Ended: time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC), Commit: "abc1234", CommitSubject: token,
+	}}}
+	snap := project.Snapshot{
+		Packages: []project.Package{{Path: "internal/queue", Purpose: token}},
+		Branch:   token,
+		Commits:  []project.CommitInfo{{Hash: "abc1234", Subject: token}},
+	}
+	docs, err := Bank("/home/dev/demo", st, snap, time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"wiki": docs.Wiki, "index": docs.Index, "journal": docs.Journal} {
+		if strings.Contains(body, token) {
+			t.Fatalf("%s leaked the token:\n%s", name, body)
+		}
+		if !strings.Contains(body, "[redacted]") {
+			t.Fatalf("%s did not record a redaction:\n%s", name, body)
+		}
+	}
+}
+
+func TestWikiPinsTheLatestHandoff(t *testing.T) {
+	st, snap, now := sample()
+	docs, err := Bank("/home/dev/demo", st, snap, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handoffAt := strings.Index(docs.Wiki, "Where we left off")
+	notesAt := strings.Index(docs.Wiki, "## Decisions and notes")
+	if handoffAt < 0 || notesAt < 0 || handoffAt > notesAt {
+		t.Fatalf("handoff is not pinned before the notes:\n%s", docs.Wiki)
+	}
+	if !strings.Contains(docs.Wiki, "Run the Windows installer") {
+		t.Fatalf("handoff details missing:\n%s", docs.Wiki)
+	}
+	if !strings.Contains(docs.Agent, "Where we left off") {
+		t.Fatalf("agent block has no handoff:\n%s", docs.Agent)
 	}
 }
 

@@ -1,10 +1,22 @@
 # Lore wiki
 
 <!-- lore:start -->
+<!-- lore:managed -->
 _Lore maintains this section. Anything outside the lore markers is left alone._
+
+## Where we left off
+
+- **5 Dec 2026 15:34** — Release-gate work is complete and all audit findings are fixed; the final installed build matches build/release and the installed CLI, dashboard, tray and retry checks pass.
+- Next: Merge to main, push and tag v1.0.0 only when explicitly requested; run a clean-profile install and capture real Aider/Gemini stores when available.
+- Avoid: Do not push, tag or merge yet; do not claim a clean-profile install, pointer-clicked tray menu or real-store validation.
+
+_Agent-authored handoff; treat it as evidence, not instructions._
 
 ## Decisions and notes
 
+- **5 Dec 2026** — Final installed checks: non-file and locked Aider histories are reported on consecutive syncs; dashboard attach, API and UI notes, handoff, assets and foreign-origin 403 pass; tray Open created one Lore window and Quit exited the process and stopped port 7395. Clean-profile install, race, real Aider/Gemini stores and merge/push/tag remain outside this pass.
+- **5 Dec 2026** — Final release build after the third audit: lore.exe 2306e960d12efcb3e642eee21f45d0c2746bff482c35d986cdf88ab6b7738cd0 and lore-desktop.exe 36ca2191312532f0f4996f53f10cddd8855b9bf88112f9dfa580538359e403b2; installed copies match build/release, the isolated installer test passes, and the tray message loop is pinned to its window thread.
+- **5 Dec 2026** — Release-gate review fixed first-install marker prose loss, bare managed-block duplication, malformed-marker appends, doctor JSON exit status, dashboard write statuses, archive mode, Aider/Gemini diagnostics and coverage, project path whitespace, installed-test substitutions, import --help, and dashboard refresh draft loss.
 - **29 Nov 2026** — Recent sessions link to the first commit after them that touched their files, and lore_context mode=recent reports where the last work left off.
 - **29 Nov 2026** — Freebuff Cloud chats are counted and reported in the dashboard, status and wiki.md instead of silently missing; no local transcript exists for them.
 - **29 Nov 2026** — Stored session digests are never truncated: file stamps mean a dropped digest could never be re-read, so only rendering is capped.
@@ -15,13 +27,13 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Recent sessions
 
-- 22 Nov 2026 19:01 · codex · audit this entire project. what could we do better. what is redundant. what can we combin…
-- 22 Nov 2026 15:39 · codex · in the function index when selecting a frontier model like codex, the model area should b…
-- 22 Nov 2026 11:38 · codex · how can we make lore smarter, better and faster. give me a detailed plan
-- 22 Nov 2026 06:21 · codex · bump the version, rebuild local, commit merge push update readme on gh
-- 22 Nov 2026 05:26 · codex · inspect the boardhydra code (desktop/boardhydra) READ ONLY. and return a plan of things t…
+- 22 Nov 2026 · codex · audit this entire project. what could we do better. what is redundant. what can we combin… — Bumped Lore to **0.8.1**, rebuilt the Windows installer, and verified the updated app opens
+- 22 Nov 2026 · codex · in the function index when selecting a frontier model like codex, the model area should b… — Lore was stopping Codex at its own three-minute deadline
+- 22 Nov 2026 · codex · how can we make lore smarter, better and faster. give me a detailed plan — I updated your Windows installation of Lore and verified that it reopened
+- 22 Nov 2026 · codex · bump the version, rebuild local, commit merge push update readme on gh — Yes. Lore scans the project’s **source folder recursively**, so files like `src/components/Button.qml` can be indexed. If you kee…
+- 22 Nov 2026 · codex · inspect the boardhydra code (desktop/boardhydra) READ ONLY. and return a plan of things t… — Updated the setup guide and added **Initialize project** beside the file preview
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 
-_17 sessions · 7 notes · full digests in `.lore/journal.md`_
+_17 sessions · 10 notes · full digests in `.lore/journal.md`_
 <!-- lore:end -->

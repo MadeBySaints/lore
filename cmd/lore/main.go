@@ -10,19 +10,22 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"lore/internal/bank"
+	"lore/internal/brief"
 	"lore/internal/engine"
+	"lore/internal/fsutil"
 	"lore/internal/mcp"
 	"lore/internal/proc"
 	"lore/internal/render"
 	"lore/internal/server"
+	"lore/internal/state"
 	"lore/internal/tray"
+	"lore/internal/version"
 )
-
-const version = "1.0.0"
 
 // portAttempts is how many consecutive loopback ports desktop mode tries.
 const portAttempts = 20
@@ -48,6 +51,20 @@ func main() {
 		cmdPrompt(args[1:])
 	case "remember":
 		cmdRemember(args[1:])
+	case "handoff":
+		cmdHandoff(args[1:])
+	case "forget":
+		cmdForget(args[1:])
+	case "export":
+		cmdExport(args[1:])
+	case "import":
+		cmdImport(args[1:])
+	case "context":
+		cmdContext(args[1:])
+	case "search":
+		cmdSearch(args[1:])
+	case "doctor":
+		cmdDoctor(args[1:])
 	case "mcp":
 		cmdMCP(args[1:])
 	case "desktop":
@@ -55,7 +72,7 @@ func main() {
 	case "status":
 		cmdStatus(args[1:])
 	case "version", "--version", "-v":
-		fmt.Println("Lore", version)
+		fmt.Println("Lore", version.Version)
 	case "help", "--help", "-h":
 		usage()
 	default:
@@ -77,6 +94,13 @@ Usage:
   lore status [--project DIR] [--json] show what is installed
   lore sync [--project DIR] [--quiet]  refresh the memory files now
   lore remember "text" [--project DIR] record a decision in wiki.md
+  lore handoff --summary "..."          record where this session stopped
+  lore forget --note "..."              remove a note (or --session ID --source NAME)
+  lore export [--project DIR] [--output FILE|-]  write a portable memory archive
+  lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
+  lore context [--recent] [--query Q]   print the prioritized memory
+  lore search "terms" [--limit N]       rank session, note and file matches
+  lore doctor [--fix]                   check (and repair) the integrations
   lore prompt [--project DIR]          print the session-start note
   lore hook [--project DIR]            Claude Code hook entry point
   lore mcp [--project DIR]             MCP stdio server for Freebuff
@@ -138,6 +162,9 @@ func cmdInit(args []string) {
 		fmt.Println("Approve Lore once in Claude Code with /mcp.")
 	}
 	fmt.Printf("Freebuff MCP:      %s (.agents/mcp.json)\n", onOff(result.FreebuffMCP))
+	if len(result.Targets) > 0 {
+		fmt.Printf("Instruction files: %s\n", strings.Join(result.Targets, ", "))
+	}
 	if result.Skipped {
 		fmt.Println("Sync skipped: another Lore process is already writing this project.")
 	} else {
@@ -213,8 +240,15 @@ func cmdPrompt(args []string) {
 	fs := flag.NewFlagSet("prompt", flag.ExitOnError)
 	project := fs.String("project", "", "project folder")
 	fs.Parse(args)
+	root := projectRoot(*project)
 	exe, _ := os.Executable()
-	fmt.Println(render.Prompt(projectRoot(*project), exe))
+	prompt := render.Prompt(root, exe)
+	if st, err := state.Load(root); err == nil {
+		if block := render.HandoffBlock(st.LatestHandoff()); block != "" {
+			prompt += "\n\n" + block
+		}
+	}
+	fmt.Println(prompt)
 }
 
 // splitRememberArgs accepts --project and --json anywhere, so both
@@ -264,6 +298,245 @@ func cmdRemember(args []string) {
 		return
 	}
 	fmt.Println("Recorded in", filepath.Join(root, bank.WikiFile))
+}
+
+type multiFlag []string
+
+func (m *multiFlag) String() string { return strings.Join(*m, "; ") }
+func (m *multiFlag) Set(value string) error {
+	*m = append(*m, value)
+	return nil
+}
+
+func cmdHandoff(args []string) {
+	fs := flag.NewFlagSet("handoff", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	summary := fs.String("summary", "", "what was done")
+	author := fs.String("author", "", "agent or person name")
+	source := fs.String("source", "", "provider, such as codex")
+	var next, avoid, open multiFlag
+	fs.Var(&next, "next", "next step (repeatable)")
+	fs.Var(&avoid, "avoid", "approach to avoid (repeatable)")
+	fs.Var(&open, "open", "open question (repeatable)")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	text := strings.TrimSpace(*summary)
+	if text == "" {
+		text = strings.TrimSpace(strings.Join(fs.Args(), " "))
+	}
+	if text == "" {
+		fatal("a handoff needs --summary (or a summary after the flags)")
+	}
+	root := projectRoot(*project)
+	result, err := engine.Handoff(root, state.Handoff{
+		Summary: text,
+		Next:    next,
+		Avoid:   avoid,
+		Open:    open,
+		Author:  *author,
+		Source:  *source,
+	}, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *jsonOut {
+		printJSON(map[string]any{"ok": true, "result": result})
+		return
+	}
+	fmt.Println("Handoff recorded; it is now the first thing the next agent reads.")
+}
+
+func cmdForget(args []string) {
+	fs := flag.NewFlagSet("forget", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	session := fs.String("session", "", "session ID to forget")
+	source := fs.String("source", "", "provider of the session")
+	note := fs.String("note", "", "exact note text to remove")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	root := projectRoot(*project)
+	result, removed, err := engine.Forget(root, *source, *session, *note, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *jsonOut {
+		printJSON(map[string]any{"ok": true, "removed": removed, "result": result})
+		return
+	}
+	fmt.Printf("Forgot %d record(s); %d sessions and %d notes remain.\n", removed, result.Sessions, result.Notes)
+}
+
+func cmdExport(args []string) {
+	fs := flag.NewFlagSet("export", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	output := fs.String("output", "-", "archive file, or - for stdout")
+	fs.Parse(args)
+	root := projectRoot(*project)
+	result, err := engine.Export(root, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *output == "-" {
+		if _, err := os.Stdout.Write(result.Data); err != nil {
+			fatal("write archive: %v", err)
+		}
+		fmt.Fprintf(os.Stderr, "Exported %d notes, %d handoffs and %d sessions.\n", result.Notes, result.Handoffs, result.Sessions)
+		return
+	}
+	if err := fsutil.WritePrivate(*output, result.Data); err != nil {
+		fatal("write archive: %v", err)
+	}
+	fmt.Printf("Exported %d notes, %d handoffs and %d sessions to %s.\n", result.Notes, result.Handoffs, result.Sessions, *output)
+}
+
+func cmdImport(args []string) {
+	// Accept flags before or after the archive path, like `lore search`.
+	project := ""
+	jsonOut := false
+	var positional []string
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--help" || args[i] == "-h":
+			fmt.Println("Usage: lore import [--project DIR] [--json] FILE\n       lore import [--project DIR] [--json] -")
+			return
+		case args[i] == "--project" && i+1 < len(args):
+			project = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--project="):
+			project = strings.TrimPrefix(args[i], "--project=")
+		case args[i] == "--json":
+			jsonOut = true
+		case args[i] == "--":
+			positional = append(positional, args[i+1:]...)
+			i = len(args)
+		default:
+			positional = append(positional, args[i])
+		}
+	}
+	if len(positional) != 1 {
+		fatal("give exactly one archive file (or - for stdin)")
+	}
+	path := positional[0]
+	var raw []byte
+	var err error
+	if path == "-" {
+		raw, err = io.ReadAll(os.Stdin)
+	} else {
+		raw, err = os.ReadFile(path)
+	}
+	if err != nil {
+		fatal("read archive: %v", err)
+	}
+	root := projectRoot(project)
+	result, err := engine.Import(root, raw, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	if jsonOut {
+		printJSON(result)
+		return
+	}
+	counts := result.Counts
+	fmt.Printf("Imported into %s: %d notes, %d handoffs, %d sessions added; %d sessions merged; %d skipped.\n",
+		root, counts.NotesAdded, counts.HandoffsAdded, counts.SessionsAdded, counts.SessionsMerged, counts.Skipped())
+}
+
+func cmdContext(args []string) {
+	fs := flag.NewFlagSet("context", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	query := fs.String("query", "", "optional topic")
+	recent := fs.Bool("recent", false, "the resuming view only")
+	maxBytes := fs.Int("max-bytes", brief.DefaultContextBytes, "context ceiling in bytes")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	root := projectRoot(*project)
+	text := ""
+	if *recent {
+		text = brief.Recent(root, *maxBytes)
+	} else {
+		text = brief.Context(root, *query, *maxBytes)
+	}
+	if *jsonOut {
+		printJSON(map[string]any{"root": root, "bytes": len(text), "text": text})
+		return
+	}
+	fmt.Println(text)
+}
+
+func cmdSearch(args []string) {
+	// Flags may come before or after a quoted query, so `lore search "lock"
+	// --limit 3` works like the usage line suggests.
+	project := ""
+	limit := 8
+	jsonOut := false
+	var words []string
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--project" && i+1 < len(args):
+			project = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--project="):
+			project = strings.TrimPrefix(args[i], "--project=")
+		case args[i] == "--limit" && i+1 < len(args):
+			value, err := strconv.Atoi(args[i+1])
+			if err != nil {
+				fatal("--limit wants a number")
+			}
+			limit = value
+			i++
+		case strings.HasPrefix(args[i], "--limit="):
+			value, err := strconv.Atoi(strings.TrimPrefix(args[i], "--limit="))
+			if err != nil {
+				fatal("--limit wants a number")
+			}
+			limit = value
+		case args[i] == "--json":
+			jsonOut = true
+		default:
+			words = append(words, args[i])
+		}
+	}
+	query := strings.TrimSpace(strings.Join(words, " "))
+	if query == "" {
+		fatal("give a search query")
+	}
+	root := projectRoot(project)
+	text := brief.Search(root, query, limit)
+	if jsonOut {
+		printJSON(map[string]any{"root": root, "query": query, "text": text})
+		return
+	}
+	fmt.Println(text)
+}
+
+func cmdDoctor(args []string) {
+	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	fix := fs.Bool("fix", false, "repair Lore's integrations")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	report, err := engine.Doctor(projectRoot(*project), *fix)
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *jsonOut {
+		printJSON(report)
+		if !report.OK {
+			os.Exit(1)
+		}
+		return
+	}
+	fmt.Println("Lore doctor:", report.Root)
+	for _, check := range report.Checks {
+		fmt.Printf("  %-5s %-18s %s\n", strings.ToUpper(check.Status), check.Name, check.Detail)
+	}
+	for _, fixed := range report.Fixed {
+		fmt.Println("  fixed", fixed)
+	}
+	if !report.OK {
+		fmt.Println("One or more checks need attention.")
+		os.Exit(1)
+	}
 }
 
 func cmdMCP(args []string) {
@@ -379,6 +652,9 @@ func cmdStatus(args []string) {
 	fmt.Printf("Memory:     AGENTS.md %s · wiki.md %s · index.md %s\n",
 		present(status.Agents), present(status.Wiki), present(status.Index))
 	fmt.Printf("Sessions:   %d\nNotes:      %d\n", status.Sessions, status.Notes)
+	if status.Handoff != "" {
+		fmt.Printf("Handoff:    %s · %s\n", status.HandoffAt.Format("2 Jan 2006 15:04"), status.Handoff)
+	}
 	if status.CloudOnly > 0 {
 		fmt.Printf("Cloud only: %d chat(s) with no local transcript\n", status.CloudOnly)
 	}
@@ -390,7 +666,7 @@ func cmdStatus(args []string) {
 		if i > 0 {
 			label = "           "
 		}
-		line := fmt.Sprintf("%s%s: %d read, %d for this project", label, cov.Source, cov.Seen, cov.Matched)
+		line := fmt.Sprintf("%s%s: %d read(s), %d for this project", label, cov.Source, cov.Seen, cov.Matched)
 		if cov.Other > 0 {
 			line += fmt.Sprintf(", %d for other folders", cov.Other)
 		}

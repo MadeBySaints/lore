@@ -4,10 +4,14 @@ package engine
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 
+	"lore/internal/archive"
 	"lore/internal/bank"
 	"lore/internal/fsutil"
 	"lore/internal/harness"
@@ -39,13 +43,101 @@ type Result struct {
 	Skipped bool `json:"skipped,omitempty"`
 }
 
+// ExportResult is a portable memory snapshot. The archive bytes are omitted
+// from JSON mode so a caller cannot accidentally mix the envelope with a
+// summary.
+type ExportResult struct {
+	Notes    int    `json:"notes"`
+	Handoffs int    `json:"handoffs"`
+	Sessions int    `json:"sessions"`
+	Data     []byte `json:"-"`
+}
+
+// ImportResult reports the additive merge and the sync that rendered it.
+type ImportResult struct {
+	Root   string         `json:"root"`
+	Counts archive.Counts `json:"counts"`
+	Result Result         `json:"result"`
+}
+
+// Export reads the current memory into a portable archive. It does not create
+// or modify project files; a missing state simply produces an empty archive.
+func Export(root string, now time.Time) (ExportResult, error) {
+	resolved, err := bank.Resolve(root)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	st, err := state.Load(resolved)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	a := archive.New(bank.Name(resolved), st, now)
+	data, err := archive.Encode(a)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	return ExportResult{
+		Notes:    len(a.Notes),
+		Handoffs: len(a.Handoffs),
+		Sessions: len(a.Sessions),
+		Data:     data,
+	}, nil
+}
+
+// Import validates an archive, merges it additively under the project lock and
+// refreshes the memory bank. It never removes a target note, handoff or digest.
+func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
+	in, err := archive.Decode(raw)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	resolved, err := bank.Resolve(root)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	if _, err := bank.Ensure(resolved); err != nil {
+		return ImportResult{}, err
+	}
+	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".lore", "sync.lock"), 5*time.Second)
+	if err != nil {
+		return ImportResult{Root: resolved}, err
+	}
+	defer lock.Release()
+	st, err := state.Load(resolved)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	counts := archive.Merge(st, in, now)
+	result := ImportResult{Root: resolved, Counts: counts}
+	if counts.Total() == 0 {
+		return result, nil
+	}
+	// Keep the pre-import state so a failed bank refresh does not leave the
+	// target with no way back. This is separate from the schema migration .bak.
+	if raw, err := os.ReadFile(state.Path(resolved)); err == nil {
+		if err := fsutil.Write(state.Path(resolved)+".pre-import", raw); err != nil {
+			return ImportResult{}, err
+		}
+	}
+	if err := st.Save(resolved); err != nil {
+		return ImportResult{}, err
+	}
+	synced, err := syncProject(resolved, now, false)
+	if err != nil {
+		return result, err
+	}
+	result.Result = synced
+	return result, nil
+}
+
 // InstallResult summarizes connect/init.
 type InstallResult struct {
 	Result
-	ClaudeHooks bool `json:"claudeHooks"`
-	ClaudeMCP   bool `json:"claudeMCP"`
-	FreebuffMCP bool `json:"freebuffMCP"`
-	Gitignore   bool `json:"gitignore"`
+	ClaudeHooks bool     `json:"claudeHooks"`
+	ClaudeMCP   bool     `json:"claudeMCP"`
+	FreebuffMCP bool     `json:"freebuffMCP"`
+	Gitignore   bool     `json:"gitignore"`
+	Targets     []string `json:"targets,omitempty"`
 }
 
 // Status describes a project's memory bank for the UI and `lore status`.
@@ -64,6 +156,9 @@ type Status struct {
 	CloudOnly int                    `json:"cloudOnly,omitempty"`
 	Issues    []string               `json:"issues,omitempty"`
 	Coverage  []transcripts.Coverage `json:"coverage,omitempty"`
+	// Handoff is the newest agent-authored briefing, when there is one.
+	Handoff   string    `json:"handoff,omitempty"`
+	HandoffAt time.Time `json:"handoffAt,omitempty"`
 }
 
 // Sync reads new transcripts, then rewrites the generated section of all three
@@ -98,6 +193,9 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 		return result, err
 	}
 	result.Created = created
+	if err := ensureShim(root); err != nil {
+		return result, err
+	}
 
 	st, err := state.Load(root)
 	if err != nil {
@@ -144,7 +242,7 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 		{bank.IndexFile, docs.Index},
 	}
 	for _, block := range blocks {
-		changed, err := bank.SetBlock(filepath.Join(root, block.name), block.body)
+		changed, err := setManagedBlock(root, st, block.name, block.body, now, &result)
 		if err != nil {
 			return result, err
 		}
@@ -176,43 +274,139 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 // It runs at most every ten minutes, and only for sessions from the last seven
 // days, so the watcher does not shell out to git on every tick.
 func annotateCommits(root string, st *state.State, now time.Time) {
-	if !st.CommitScan.IsZero() && now.Sub(st.CommitScan) < 10*time.Minute {
-		return
-	}
-	st.CommitScan = now
 	horizon := now.AddDate(0, 0, -7)
 	var pending []int
+	needBackfill := false
 	for i, session := range st.Sessions {
+		if session.Commit != "" && session.CommitSubject == "" {
+			needBackfill = true
+		}
 		if session.Commit != "" || session.Ended.IsZero() || session.Ended.Before(horizon) || len(session.Files) == 0 {
 			continue
 		}
 		pending = append(pending, i)
 	}
-	if len(pending) == 0 {
+	if len(pending) == 0 && !needBackfill {
 		return
 	}
-	since := st.Sessions[pending[0]].Started
+	if !st.CommitScan.IsZero() && len(pending) == 0 && now.Sub(st.CommitScan) < 10*time.Minute {
+		return
+	}
+	st.CommitScan = now
+	since := time.Time{}
 	for _, i := range pending {
 		if started := st.Sessions[i].Started; !started.IsZero() && (since.IsZero() || started.Before(since)) {
 			since = started
 		}
 	}
-	commits := project.RecentCommits(root, since.Add(-time.Hour))
+	if len(pending) > 0 {
+		since = since.Add(-time.Hour)
+	}
+	commits := project.RecentCommits(root, since)
 	if len(commits) == 0 {
 		return
+	}
+	byHash := make(map[string]project.Commit, len(commits))
+	for _, commit := range commits {
+		byHash[project.ShortHash(commit.Hash)] = commit
+	}
+	// Backfill subjects for sessions linked before the subject was stored.
+	for i := range st.Sessions {
+		session := &st.Sessions[i]
+		if session.Commit != "" && session.CommitSubject == "" {
+			if commit, ok := byHash[session.Commit]; ok {
+				session.CommitSubject = transcripts.Redact(commit.Subject)
+			}
+		}
 	}
 	for _, i := range pending {
 		session := &st.Sessions[i]
 		files := session.Files
 		if len(session.Changed) > 0 {
-			// Prefer what the session changed: a file it only read says nothing
-			// about which commit landed its work.
 			files = session.Changed
 		}
-		if hash := project.MatchCommit(session.Started, session.Ended, files, commits); hash != "" {
-			session.Commit = hash
+		if commit := project.MatchCommitInfo(session.Started, session.Ended, files, commits); commit != nil {
+			session.Commit = project.ShortHash(commit.Hash)
+			session.CommitSubject = transcripts.Redact(commit.Subject)
 		}
 	}
+}
+
+// ensureShim writes a project-local launcher. The committed prompt can then use
+// one relative command that works without Lore on PATH.
+func ensureShim(root string) error {
+	exe, err := os.Executable()
+	if err != nil || exe == "" {
+		return nil
+	}
+	path := render.ShimPath(root)
+	var content string
+	if runtime.GOOS == "windows" {
+		content = "@echo off\r\n\"" + exe + "\" %*\r\n"
+	} else {
+		content = "#!/bin/sh\nexec \"" + exe + "\" \"$@\"\n"
+	}
+	if raw, err := os.ReadFile(path); err == nil && string(raw) == content {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := fsutil.Write(path, []byte(content)); err != nil {
+		return err
+	}
+	if runtime.GOOS != "windows" {
+		_ = os.Chmod(path, 0o755)
+	}
+	return nil
+}
+
+// setManagedBlock replaces one generated section, but first preserves a block a
+// person edited outside Lore. The copy is local and the sync reports it, so a
+// hand edit is never silently lost.
+func setManagedBlock(root string, st *state.State, name, body string, now time.Time, result *Result) (bool, error) {
+	path := filepath.Join(root, name)
+	replaceAny := false
+	if raw, err := os.ReadFile(path); err == nil {
+		current, _, _, ok := bank.SelectBlock(string(raw), st.Blocks[name])
+		if !ok && st.Blocks[name] != "" {
+			// A hand edit can replace the generated body with a bare marker
+			// pair, which has no generated heading left to recognize. A single
+			// pair is the only safe fallback; preserve it as a conflict and
+			// replace it rather than appending a duplicate block.
+			if candidate, _, _, anyOK := bank.SelectBlockAny(string(raw), st.Blocks[name]); anyOK {
+				current, ok, replaceAny = candidate, true, true
+			}
+		}
+		if ok {
+			previous := st.Blocks[name]
+			if previous != "" && previous != bank.Hash(current) {
+				conflictRel := filepath.ToSlash(filepath.Join(".lore", "conflicts", fmt.Sprintf("%s.%s.md", name, now.Format("20060102-150405"))))
+				if err := fsutil.WriteString(filepath.Join(root, filepath.FromSlash(conflictRel)), current+"\n"); err != nil {
+					return false, err
+				}
+				issue := fmt.Sprintf("%s was edited outside Lore; the previous block was saved to %s", name, conflictRel)
+				st.Diagnostics.Issues = append(st.Diagnostics.Issues, issue)
+				result.Issues = append(result.Issues, issue)
+			}
+		}
+	}
+	body = bank.MarkManaged(body)
+	var changed bool
+	var err error
+	if replaceAny {
+		changed, err = bank.SetBlockExpectedAny(path, body, st.Blocks[name])
+	} else {
+		changed, err = bank.SetBlockExpected(path, body, st.Blocks[name])
+	}
+	if err != nil {
+		return false, err
+	}
+	if st.Blocks == nil {
+		st.Blocks = map[string]string{}
+	}
+	st.Blocks[name] = bank.Hash(body)
+	return changed, nil
 }
 
 // Install prepares a project: memory files, Claude hooks, the Freebuff MCP
@@ -243,6 +437,10 @@ func Install(root, exe string) (InstallResult, error) {
 	if err != nil {
 		return InstallResult{}, err
 	}
+	targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt())
+	if err != nil {
+		return InstallResult{}, err
+	}
 	result, err := Sync(root, time.Now())
 	if err != nil {
 		return InstallResult{}, err
@@ -254,6 +452,7 @@ func Install(root, exe string) (InstallResult, error) {
 		ClaudeMCP:   claudeMCPChanged || harness.ClaudeMCPInstalled(root),
 		FreebuffMCP: freebuffChanged || harness.FreebuffInstalled(root),
 		Gitignore:   gitChanged,
+		Targets:     targets,
 	}, nil
 }
 
@@ -286,6 +485,77 @@ func Remember(root, text string, now time.Time) (Result, bool, error) {
 	return result, added, err
 }
 
+// Handoff records an agent-authored briefing and refreshes the memory files.
+// The record is standalone: an MCP server does not know which chat called it.
+func Handoff(root string, h state.Handoff, now time.Time) (Result, error) {
+	resolved, err := bank.Resolve(root)
+	if err != nil {
+		return Result{}, err
+	}
+	root = resolved
+	if _, err := bank.Ensure(root); err != nil {
+		return Result{}, err
+	}
+	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".lore", "sync.lock"), 5*time.Second)
+	if err != nil {
+		return Result{Root: root}, err
+	}
+	defer lock.Release()
+	st, err := state.Load(root)
+	if err != nil {
+		return Result{}, err
+	}
+	if !st.AddHandoff(h, now) {
+		return Result{}, fmt.Errorf("handoff needs a summary")
+	}
+	if err := st.Save(root); err != nil {
+		return Result{}, err
+	}
+	return syncProject(root, now, false)
+}
+
+// Forget removes a note or tombstones a session, then refreshes the memory
+// files. Forgetting a session keeps a tombstone so a later transcript change
+// cannot bring it back. It returns how many records were removed.
+func Forget(root, source, id, note string, now time.Time) (Result, int, error) {
+	resolved, err := bank.Resolve(root)
+	if err != nil {
+		return Result{}, 0, err
+	}
+	root = resolved
+	if _, err := bank.Ensure(root); err != nil {
+		return Result{}, 0, err
+	}
+	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".lore", "sync.lock"), 5*time.Second)
+	if err != nil {
+		return Result{Root: root}, 0, err
+	}
+	defer lock.Release()
+	st, err := state.Load(root)
+	if err != nil {
+		return Result{}, 0, err
+	}
+	removed := 0
+	switch {
+	case strings.TrimSpace(note) != "":
+		removed = st.ForgetNote(note)
+	case strings.TrimSpace(id) != "" && strings.TrimSpace(source) != "":
+		if st.ForgetSession(source, id, now) {
+			removed = 1
+		}
+	default:
+		return Result{}, 0, fmt.Errorf("give --note, or both --session and --source")
+	}
+	if removed == 0 {
+		return Result{Root: root}, 0, fmt.Errorf("nothing matched")
+	}
+	if err := st.Save(root); err != nil {
+		return Result{}, 0, err
+	}
+	result, err := syncProject(root, now, false)
+	return result, removed, err
+}
+
 // Inspect reads the current memory bank without syncing.
 func Inspect(root string) (Status, error) {
 	resolved, err := bank.Resolve(root)
@@ -313,6 +583,10 @@ func Inspect(root string) (Status, error) {
 	status.CloudOnly = st.Diagnostics.CloudOnly
 	status.Issues = st.Diagnostics.Issues
 	status.Coverage = st.Diagnostics.Coverage
+	if h := st.LatestHandoff(); h != nil {
+		status.Handoff = h.Summary
+		status.HandoffAt = h.At
+	}
 	return status, nil
 }
 
@@ -343,11 +617,17 @@ func HandleHook(root string, in HookInput) (string, error) {
 		return "", nil
 	}
 	exe, _ := os.Executable()
+	context := render.Prompt(root, exe)
+	if st, err := state.Load(root); err == nil {
+		if block := render.HandoffBlock(st.LatestHandoff()); block != "" {
+			context += "\n\n" + block
+		}
+	}
 	payload := map[string]any{
 		"suppressOutput": true,
 		"hookSpecificOutput": map[string]any{
 			"hookEventName":     "SessionStart",
-			"additionalContext": render.Prompt(root, exe),
+			"additionalContext": context,
 		},
 	}
 	out, err := json.Marshal(payload)

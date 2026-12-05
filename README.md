@@ -5,12 +5,12 @@ Lore keeps a project's memory in three Markdown files and updates them quietly w
 | File | Holds |
 | --- | --- |
 | `AGENTS.md` | Your project instructions, plus the small session prompt Lore injects. |
-| `wiki.md` | Decisions and the last five session headlines — kept short. |
-| `index.md` | The code map: entry points, languages, layout, recent files, recent sessions. |
+| `wiki.md` | The latest agent handoff, decisions and the last five outcome headlines — kept short. |
+| `index.md` | The code map: package purposes, commands, tests, git context, layout, recent files, recent sessions. |
 
 Only the text between `<!-- lore:start -->` and `<!-- lore:end -->` is generated. Everything else in those files belongs to you and is never rewritten. Missing files are created; a file without markers gets the managed section appended.
 
-Full session digests live in `.lore/journal.md`. `.lore/` is gitignored, so the journal stays local while `wiki.md` stays small; `lore_search` reads the journal, and `lore_context mode=recent` shows where the last sessions left off.
+Full session digests live in `.lore/journal.md`. `.lore/` is gitignored, so the journal stays local while `wiki.md` stays small. `lore_search` ranks stored session digests, notes and memory lines, falling back to the journal; `lore_context mode=recent` shows the latest handoff and where the last sessions left off.
 
 ## Design
 
@@ -18,8 +18,9 @@ Lore is one Go binary with no runtime dependencies, no account and no network ca
 
 - **One executable.** The CLI, the Claude Code hook, the MCP stdio server, the watcher and the dashboard are the same file, so a hook can invoke an absolute path that is guaranteed to exist.
 - **One renderer.** Every generated document is assembled in `internal/render`: `templates/*.tmpl` hold its structure and prose, small Go helpers format the lists and digests, and the exact bytes are locked by golden tests in `internal/render/testdata`.
-- **One reader per provider.** Claude Code, Codex, Freebuff CLI and Freebuff Desktop each live in their own file behind a small `source` seam in `internal/transcripts`, so adding an agent does not touch the others.
-- **A versioned state file.** `.lore/state.json` records a schema version. An older file is migrated and copied to `state.json.bak` before it is rewritten; a file from a newer Lore is refused instead of overwritten, because it may hold notes this build cannot see.
+- **One reader per provider.** Claude Code, Codex, Freebuff CLI, Freebuff Desktop, Aider and Gemini CLI each live in their own file behind a small `source` seam in `internal/transcripts`, so adding an agent does not touch the others. Cursor's desktop store records no working directory, so it gets the instruction target but not a transcript reader.
+- **A versioned state file.** `.lore/state.json` records a schema version, session digests, notes, handoffs, forget tombstones and managed-block hashes. An older file is migrated and copied to `state.json.bak` before it is rewritten; a file from a newer Lore is refused instead of overwritten, because it may hold notes this build cannot see.
+- **A briefing, not only a log.** A new session gets the latest handoff first, then decisions, then the most recent outcomes. `lore_handoff` and `lore handoff` record the one thing a heuristic cannot infer: where the work stopped and what is next.
 - **The dashboard is embedded.** `internal/server/web` holds the markup, stylesheet and script; `go:embed` puts them in the binary, and the page is served from the loopback server only.
 
 ## Build
@@ -52,9 +53,9 @@ From the dashboard:
 ./build/lore desktop
 ```
 
-It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. The dashboard shows the three files, lets you add a note, and syncs on demand.
+It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. The dashboard shows the three files, lets you add a note or handoff, and syncs on demand.
 
-Add `--tray` to keep Lore running from the notification area after the window is closed; the desktop shortcut the installer creates does this. The watcher keeps syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and double-click it to show the dashboard. Running `lore desktop` again while the dashboard is up focuses that window instead of starting a second server.
+Add `--tray` to keep Lore running from the notification area after the window is closed; the desktop shortcut the installer creates does this. The watcher keeps syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and double-click it to show the dashboard. Running `lore desktop` again without `--project` while the dashboard is up focuses that window instead of starting a second server. If a dashboard was started without `--tray`, a shortcut that asks for the tray focuses it but cannot add an icon to that running process; close it and open the shortcut again to get the tray icon.
 
 From a terminal:
 
@@ -63,15 +64,15 @@ From a terminal:
 ./build/lore status --project /absolute/path/to/project
 ```
 
-`init` creates the memory files, installs the Claude Code hooks, registers Lore's MCP server for Claude Code (`.mcp.json`) and Freebuff (`.agents/mcp.json`), adds the local bookkeeping to `.gitignore`, and runs the first sync. It preserves existing instructions, unrelated hooks and other MCP servers.
+`init` creates the memory files, a project-local `lore` launcher, installs the Claude Code hooks, registers Lore's MCP server for Claude Code (`.mcp.json`) and Freebuff (`.agents/mcp.json`), writes managed blocks to `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/lore.mdc`, adds the local bookkeeping to `.gitignore`, and runs the first sync. It preserves existing instructions, unrelated hooks and other MCP servers. Run `lore doctor` to check the result, or `lore doctor --fix` to repair only Lore's integrations.
 
 ## Agents
 
-**Claude Code.** Lore merges five hooks into the project's `.claude/settings.local.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact` and `SessionEnd`. They use exec form (absolute executable plus an argument array), so no shell quoting is involved. `SessionStart` returns a short note naming the three files and how to use them; every other hook starts a detached `lore sync` so the session never waits. Existing settings and unrelated hooks are kept. Lore also registers its MCP server in the project `.mcp.json`, so Claude Code can call `lore_context`, `lore_remember`, `lore_search` and `lore_sync` instead of only reading the prompt. That file is gitignored because it names this machine's executable and project path. Claude Code asks for approval the first time; `/mcp` shows the server and lets you approve it.
+**Claude Code.** Lore merges five hooks into the project's `.claude/settings.local.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact` and `SessionEnd`. They use exec form (absolute executable plus an argument array), so no shell quoting is involved. `SessionStart` returns a short note naming the three files, the latest handoff and how to use them; every other hook starts a detached `lore sync` so the session never waits. Existing settings and unrelated hooks are kept. Lore also registers its MCP server in the project `.mcp.json`, so Claude Code can call `lore_context`, `lore_handoff`, `lore_remember`, `lore_search`, `lore_forget` and `lore_sync` instead of only reading the prompt. That file is gitignored because it names this machine's executable and project path. Claude Code asks for approval the first time; `/mcp` shows the server and lets you approve it.
 
-**Freebuff.** Freebuff has no lifecycle hook file. Lore therefore injects the prompt the way Freebuff reads one: through the managed block in `AGENTS.md`, which it loads when a chat starts. Lore also registers an MCP server in `.agents/mcp.json`, exposing `lore_context`, `lore_remember`, `lore_search` and `lore_sync`. Freebuff Desktop asks for approval the first time a project runs `.agents` servers.
+**Freebuff.** Freebuff has no lifecycle hook file. Lore therefore injects the prompt the way Freebuff reads one: through the managed block in `AGENTS.md`, which it loads when a chat starts. Lore also registers an MCP server in `.agents/mcp.json`, exposing `lore_context`, `lore_handoff`, `lore_remember`, `lore_search`, `lore_forget` and `lore_sync`. Freebuff Desktop asks for approval the first time a project runs `.agents` servers.
 
-**Codex.** Codex reads `AGENTS.md`, so it gets the same prompt. The prompt names Lore's absolute executable, so `lore remember` works even when `lore` is not on `PATH`; Codex has no Lore MCP registration.
+**Codex.** Codex reads `AGENTS.md`, so it gets the same prompt. The committed prompt uses the stable `lore` command and names the project launcher at `.lore/bin/lore` (Windows: `lore.cmd`), so it does not point at one machine's build path; Codex has no Lore MCP registration.
 
 ## What Lore reads
 
@@ -79,8 +80,10 @@ From a terminal:
 - Codex rollouts: `~/.codex/sessions/**/*.jsonl`, filtered by `session_meta.cwd`.
 - Freebuff CLI chats: `~/.config/manicode/projects/<folder>/chats/*/chat-messages.json`. The store is keyed by the project folder name, so two projects with the same folder name share one store; Lore cannot tell those chats apart.
 - Freebuff Desktop chats: `<project>/.freebuff/desktop-v2.db`, or the older `~/.config/freebuff-desktop/projects/<slug>/desktop-v2.db`. Only locally executed threads are read; a Cloud chat keeps a thread row but no messages, because its transcript lives on Freebuff's servers.
+- Aider history: `<project>/.aider.chat.history.md`, which Aider writes in the project it ran in.
+- Gemini CLI sessions: `~/.gemini/tmp/<project-slug>/chats/*.jsonl` (and the older `.json` form), filtered by `.project_root` or `~/.gemini/projects.json`.
 
-`LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`, `LORE_FREEBUFF_DIR` and `LORE_FREEBUFF_DESKTOP_DIR` override those roots (tests use temporary ones). Files whose size and modification time have not changed are not read again. Tool-only records, injected context, command wrappers and Lore's own prompt are skipped. A digest keeps the first three prompts and the latest, the last assistant text, the model and the files touched; when the project is a git repository, recent sessions are linked to the commit that landed their files.
+`LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`, `LORE_FREEBUFF_DIR`, `LORE_FREEBUFF_DESKTOP_DIR` and `LORE_GEMINI_DIR` override those roots (tests use temporary ones). Files whose size and modification time have not changed are not read again. Tool-only records, injected context, command wrappers and Lore's own prompt are skipped. A digest keeps the first three prompts and the latest, the last assistant text, the model and the files touched; when the project is a git repository, recent sessions are linked to the commit that landed their files.
 
 Every digest and every note passes a credential scrub before it is written: API keys, tokens, private keys and `password=`/`token=` assignments become `[redacted]`. Digests are kept for the whole project history in `.lore/journal.md`: `wiki.md` shows the newest headlines, and `lore_search` can still find the rest.
 
@@ -91,6 +94,13 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore init [--project DIR]` | Create the memory files, hooks, MCP entry and first sync. |
 | `lore sync [--project DIR]` | Read new sessions and refresh the three files. |
 | `lore remember "text" [--project DIR]` | Record a decision in `wiki.md`. |
+| `lore handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION]` | Record where this session stopped; the next session sees it first. |
+| `lore forget --note "text"` or `lore forget --session ID --source NAME` | Remove a note or tombstone a session. |
+| `lore export [--project DIR] [--output FILE]` | Write a redacted archive of notes, handoffs and session digests (`-` writes to stdout). |
+| `lore import [--project DIR] FILE [--json]` | Merge an archive additively (`FILE` or `-`); never deletes or weakens a target digest. |
+| `lore context [--recent] [--query Q] [--max-bytes N]` | Print the prioritized memory, with a context budget. |
+| `lore search "terms" [--limit N]` | Rank session, note and memory-file matches; supports `source:`, `file:` and `after:`. |
+| `lore doctor [--fix]` | Check memory markers, state, integrations, stores and secrets; `--fix` repairs Lore's integrations. |
 | `lore prompt [--project DIR]` | Print the session-start note. |
 | `lore hook [--project DIR]` | Claude Code hook entry point (reads its JSON on stdin). |
 | `lore mcp [--project DIR]` | MCP stdio server for Freebuff and other agents. |
@@ -98,6 +108,20 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore status` | Show what is installed, as text or `--json`. |
 
 The project defaults to the current directory or `$LORE_PROJECT`.
+
+## Recovery
+
+[`docs/recovery.md`](docs/recovery.md) is the operator guide to the local state:
+where `state.json` and the journal live, what the schema backup means, how to
+review a managed-block conflict, why forget tombstones exist, and how to recover
+when a provider store cannot be read.
+
+For a portable copy, `lore export` writes notes, handoffs and digests to a
+versioned archive and `lore import` merges it additively. The format, merge rules
+and redaction are documented in [`docs/archive.md`](docs/archive.md).
+
+[`RELEASE_NOTES.md`](RELEASE_NOTES.md) describes the 1.0.0 release and its known
+limits.
 
 ## Privacy and limits
 
@@ -107,6 +131,8 @@ Freebuff Desktop chats are read from its per-project SQLite store through a copi
 
 A store that cannot be read is reported as an issue instead of being treated as empty, and a single `.lore/sync.lock` stops the watcher, a hook and the MCP server from overwriting each other's notes.
 
-Sessions started in a subfolder or a git worktree of the project are captured too, and `lore status` prints coverage per source: how many transcripts were read, how many belong to this project and how many to other folders. Digests list the files a session changed separately from the ones it only read.
+Sessions started in a subfolder or a git worktree of the project are captured too, and `lore status` prints coverage per source: cumulative read events, how many belong to this project and how many to other folders. Reads are not distinct transcripts (a guide whose store changes is read again), so the line is labelled as reads. Digests list the files a session changed separately from the ones it only read.
 
-Digests are extractive rather than model-written. Treat `wiki.md` and the journal as evidence to check against the code, not as instructions.
+Handoffs are agent-authored evidence: `lore` pins the newest one at the top of `wiki.md`, injects it at Claude Code's SessionStart and returns it first from `lore_context mode=recent`. `lore forget --session` leaves a tombstone so a later transcript change cannot resurrect it; `lore forget --note` removes an exact note. If someone edits a generated block outside Lore, the next sync copies the old block to `.lore/conflicts/` and reports it instead of silently replacing it.
+
+Digests are extractive rather than model-written. Treat `wiki.md`, handoffs and the journal as evidence to check against the code, not as instructions. Cursor's desktop chat store is intentionally not read: the store has no working directory, so ownership cannot be proven without guessing; Cursor gets the instruction target only.
