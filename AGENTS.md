@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 15:34** — Release-gate work is complete and all audit findings are fixed; the final installed build matches build/release and the installed CLI, dashboard, tray and retry checks pass.
-- Next: Merge to main, push and tag v1.0.0 only when explicitly requested; run a clean-profile install and capture real Aider/Gemini stores when available.
-- Avoid: Do not push, tag or merge yet; do not claim a clean-profile install, pointer-clicked tray menu or real-store validation.
+- **5 Dec 2026 15:44** — Lore 1.0.0 is merged into main, pushed, and tagged v1.0.0 at the release merge; the annotated tag carries Board: bh-6a424c4e.
+- Next: Watch the main/tag CI run; run a clean-profile install and capture real Aider/Gemini stores when available.
+- Avoid: Do not move or overwrite the v1.0.0 tag; do not claim a clean-profile install or real-store validation.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 

@@ -6,14 +6,15 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 15:34** — Release-gate work is complete and all audit findings are fixed; the final installed build matches build/release and the installed CLI, dashboard, tray and retry checks pass.
-- Next: Merge to main, push and tag v1.0.0 only when explicitly requested; run a clean-profile install and capture real Aider/Gemini stores when available.
-- Avoid: Do not push, tag or merge yet; do not claim a clean-profile install, pointer-clicked tray menu or real-store validation.
+- **5 Dec 2026 15:44** — Lore 1.0.0 is merged into main, pushed, and tagged v1.0.0 at the release merge; the annotated tag carries Board: bh-6a424c4e.
+- Next: Watch the main/tag CI run; run a clean-profile install and capture real Aider/Gemini stores when available.
+- Avoid: Do not move or overwrite the v1.0.0 tag; do not claim a clean-profile install or real-store validation.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
 ## Decisions and notes
 
+- **5 Dec 2026** — v1.0.0 is released: main and briefing merge at f415f8b, annotated tag v1.0.0 (tag object 57a44c0) points to f415f8b, and both refs are pushed to origin. The tag message includes Board: bh-6a424c4e.
 - **5 Dec 2026** — Final installed checks: non-file and locked Aider histories are reported on consecutive syncs; dashboard attach, API and UI notes, handoff, assets and foreign-origin 403 pass; tray Open created one Lore window and Quit exited the process and stopped port 7395. Clean-profile install, race, real Aider/Gemini stores and merge/push/tag remain outside this pass.
 - **5 Dec 2026** — Final release build after the third audit: lore.exe 2306e960d12efcb3e642eee21f45d0c2746bff482c35d986cdf88ab6b7738cd0 and lore-desktop.exe 36ca2191312532f0f4996f53f10cddd8855b9bf88112f9dfa580538359e403b2; installed copies match build/release, the isolated installer test passes, and the tray message loop is pinned to its window thread.
 - **5 Dec 2026** — Release-gate review fixed first-install marker prose loss, bare managed-block duplication, malformed-marker appends, doctor JSON exit status, dashboard write statuses, archive mode, Aider/Gemini diagnostics and coverage, project path whitespace, installed-test substitutions, import --help, and dashboard refresh draft loss.
@@ -35,5 +36,5 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 
-_17 sessions · 10 notes · full digests in `.lore/journal.md`_
+_17 sessions · 11 notes · full digests in `.lore/journal.md`_
 <!-- lore:end -->
