@@ -65,12 +65,9 @@ func (c *collector) owns(path string) bool {
 	if path == "" {
 		return false
 	}
-	path = filepath.Clean(path)
-	// The common case costs no symlink resolution: the transcript and the
-	// project root are written the same way.
-	if inside(c.root, path) || inside(c.matchRoot, path) {
-		return true
-	}
+	// Resolve first: a symlinked folder inside the project can point outside
+	// it, and treating its lexical path as owned would record a session whose
+	// files are then rejected by relPath.
 	path = canonicalPath(path)
 	if inside(c.matchRoot, path) {
 		return true

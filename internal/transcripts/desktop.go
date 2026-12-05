@@ -92,7 +92,7 @@ func (c *collector) visitDesktop(path string) {
 		return
 	}
 	c.coverSeen(desktopSourceName)
-	sessions, cloud, err := parseDesktop(path, c.root, c.owns)
+	sessions, cloud, err := parseDesktop(path, c.matchRoot, c.owns)
 	if err != nil {
 		// A failed read is not stamped: the next sync retries it, and the issue
 		// stays visible instead of the store silently looking empty.

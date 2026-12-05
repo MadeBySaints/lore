@@ -490,6 +490,13 @@ func TestSymlinkedProjectRootMatchesAndRelativizesFiles(t *testing.T) {
 	if !c.owns(filepath.Join(real, "src")) {
 		t.Fatal("a session at the real project path was not owned by a symlinked root")
 	}
+	outside := t.TempDir()
+	escape := filepath.Join(real, "escape")
+	if err := os.Symlink(outside, escape); err == nil {
+		if c.owns(escape) {
+			t.Fatal("a symlink inside the project that points outside was owned")
+		}
+	}
 
 	claude, _, _ := isolateTranscripts(t)
 	newFile := filepath.Join(real, "src", "new.go")
