@@ -119,6 +119,24 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 		t.Fatal("handoff did not reach wiki.md")
 	}
 
+	// The API must cap an overlong summary instead of writing it whole into
+	// the committed bank. The dashboard's textarea also has a maxlength, but
+	// this protects direct API callers.
+	longSummary := strings.Repeat("overlong ", 60)
+	handoff = postJSON(t, server.URL+"/api/handoff", map[string]string{"summary": longSummary})
+	if handoff["ok"] != true {
+		t.Fatalf("overlong handoff failed: %v", handoff)
+	}
+	status = getJSON(t, server.URL+"/api/status")
+	statusBody, ok = status["status"].(map[string]any)
+	if !ok {
+		t.Fatalf("status payload has no status object after overlong handoff: %v", status)
+	}
+	latest, _ := statusBody["handoff"].(string)
+	if len([]rune(latest)) != 400 {
+		t.Fatalf("overlong summary length = %d, want 400", len([]rune(latest)))
+	}
+
 	browse := getJSON(t, server.URL+"/api/browse?path="+root)
 	entries, _ := browse["entries"].([]any)
 	if len(entries) < 2 {

@@ -1,5 +1,5 @@
 # Installed-CLI smoke test for the Windows package. It builds the release
-# binaries from the current source, then builds a throwaway installer with a
+# binaries from the current source into a temporary folder, then builds a throwaway installer with a
 # unique Inno AppId and no shortcuts, so it can never upgrade or uninstall a
 # real Lore installation. It installs that package into a temporary folder,
 # runs the release paths against a temporary project and removes both again
@@ -19,6 +19,7 @@ $temp = Join-Path $env:TEMP ('lore-installed-test-' + [guid]::NewGuid().ToString
 $app = Join-Path $temp 'app'
 $project = Join-Path $temp 'project'
 $installLog = Join-Path $temp 'install.log'
+$releaseDir = Join-Path $temp 'release'
 $lore = Join-Path $app 'lore.exe'
 $uninstaller = Join-Path $app 'unins000.exe'
 $testSpec = ''
@@ -66,7 +67,7 @@ function Find-Go {
 
 function Build-Release {
   $go = Find-Go
-  $release = Join-Path $root 'build/release'
+  $release = $releaseDir
   New-Item -ItemType Directory -Force $release | Out-Null
   Push-Location $root
   try {
@@ -80,10 +81,10 @@ function Build-Release {
 }
 
 function Build-TestInstaller {
-  $release = Join-Path $root 'build/release'
+  $release = $releaseDir
   foreach ($name in @('lore.exe', 'lore-desktop.exe')) {
     if (!(Test-Path -LiteralPath (Join-Path $release $name) -PathType Leaf)) {
-      throw "Missing build/release/$name; run bin/package-go-windows.ps1 first."
+      throw "Missing test release binary: $name"
     }
   }
   $iscc = Find-Iscc
@@ -94,6 +95,8 @@ function Build-TestInstaller {
   $spec = Get-Content -LiteralPath (Join-Path $root 'pkgbuild/windows-go.iss') -Raw
   $spec = $spec -replace 'AppId=\{\{[^}\r\n]+\}', ('AppId=' + $id)
   $spec = $spec -replace 'OutputBaseFilename=[^\r\n]+', ('OutputBaseFilename=' + $name)
+  $spec = $spec.Replace('Source: "..\build\release\lore.exe"', ('Source: "' + (Join-Path $release 'lore.exe') + '"'))
+  $spec = $spec.Replace('Source: "..\build\release\lore-desktop.exe"', ('Source: "' + (Join-Path $release 'lore-desktop.exe') + '"'))
   # A test install must not create or replace Start-menu or desktop shortcuts,
   # and must not launch the dashboard after a silent install.
   $spec = $spec -replace '(?ms)^\[Icons\]\r?\n.*?(?=^\[Run\])', ''
