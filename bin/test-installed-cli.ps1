@@ -1,15 +1,14 @@
-# Installed-CLI smoke test for the Windows package. By default it builds a
-# throwaway installer with a unique Inno AppId and no shortcuts, so it can never
-# upgrade or uninstall a real Lore installation. It installs that package into
-# a temporary folder, runs the release paths against a temporary project and
-# removes both again unless -Keep is passed.
+# Installed-CLI smoke test for the Windows package. It builds the release
+# binaries from the current source, then builds a throwaway installer with a
+# unique Inno AppId and no shortcuts, so it can never upgrade or uninstall a
+# real Lore installation. It installs that package into a temporary folder,
+# runs the release paths against a temporary project and removes both again
+# unless -Keep is passed.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File bin/test-installed-cli.ps1
-#   powershell -NoProfile -ExecutionPolicy Bypass -File bin/test-installed-cli.ps1 `
-#     -Installer C:\path\to\LoreGo-Setup-1.0.0.exe -Keep
+#   powershell -NoProfile -ExecutionPolicy Bypass -File bin/test-installed-cli.ps1 -Keep
 param(
-  [string]$Installer = '',
   [string]$Iscc = '',
   [switch]$Keep
 )
@@ -24,6 +23,7 @@ $lore = Join-Path $app 'lore.exe'
 $uninstaller = Join-Path $app 'unins000.exe'
 $testSpec = ''
 $testInstaller = ''
+$testAppId = ''
 $envNames = @(
   'LORE_CONFIG_DIR',
   'LORE_CLAUDE_DIR',
@@ -56,6 +56,29 @@ function Find-Iscc {
   throw 'Inno Setup 6 is required; install ISCC.exe or pass -Iscc.'
 }
 
+function Find-Go {
+  $command = Get-Command go -ErrorAction SilentlyContinue
+  if ($command) { return $command.Source }
+  $candidate = Join-Path $env:ProgramFiles 'Go/bin/go.exe'
+  if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+  throw 'Go 1.23 or newer is required.'
+}
+
+function Build-Release {
+  $go = Find-Go
+  $release = Join-Path $root 'build/release'
+  New-Item -ItemType Directory -Force $release | Out-Null
+  Push-Location $root
+  try {
+    & $go build -trimpath -ldflags '-s -w' -o (Join-Path $release 'lore.exe') ./cmd/lore
+    if ($LASTEXITCODE -ne 0) { throw 'lore.exe build failed' }
+    & $go build -trimpath -ldflags '-H windowsgui -s -w' -o (Join-Path $release 'lore-desktop.exe') ./cmd/lore-desktop
+    if ($LASTEXITCODE -ne 0) { throw 'lore-desktop.exe build failed' }
+  } finally {
+    Pop-Location
+  }
+}
+
 function Build-TestInstaller {
   $release = Join-Path $root 'build/release'
   foreach ($name in @('lore.exe', 'lore-desktop.exe')) {
@@ -65,6 +88,7 @@ function Build-TestInstaller {
   }
   $iscc = Find-Iscc
   $id = '{{' + [guid]::NewGuid().ToString().ToUpper() + '}'
+  $script:testAppId = $id
   $name = 'Lore-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
   $script:testSpec = Join-Path $root ("pkgbuild/lore-test-" + [guid]::NewGuid().ToString('N') + ".iss")
   $spec = Get-Content -LiteralPath (Join-Path $root 'pkgbuild/windows-go.iss') -Raw
@@ -121,16 +145,11 @@ try {
   $env:LORE_FREEBUFF_DESKTOP_DIR = Join-Path $temp 'stores/freebuff-desktop'
   $env:LORE_GEMINI_DIR = Join-Path $temp 'stores/gemini'
 
-  if (!$Installer) {
-    Step 'Building an isolated test installer'
-    $Installer = Build-TestInstaller
-    Write-Host "   $Installer"
-  } else {
-    $Installer = (Resolve-Path -LiteralPath $Installer).Path
-    if (!(Test-Path -LiteralPath $Installer -PathType Leaf)) {
-      throw "Installer not found: $Installer"
-    }
-  }
+  Step 'Building release binaries from HEAD'
+  Build-Release
+  Step 'Building an isolated test installer'
+  $Installer = Build-TestInstaller
+  Write-Host "   $Installer"
 
   Step 'Installing into a temporary folder'
   $arguments = @(
@@ -160,9 +179,14 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
 
   Step 'Installed binary version'
+  $versionSource = Get-Content -LiteralPath (Join-Path $root 'internal/version/version.go') -Raw
+  if ($versionSource -notmatch 'Version\s*=\s*"([^"]+)"') {
+    throw 'Cannot read the version from internal/version/version.go'
+  }
+  $expectedVersion = $Matches[1]
   $version = Invoke-Lore @('version')
-  if ($version -ne 'Lore 1.0.0') {
-    throw "Unexpected version output: $version"
+  if ($version -ne "Lore $expectedVersion") {
+    throw "Unexpected version output: $version (expected Lore $expectedVersion)"
   }
 
   Step 'lore init and the four instruction targets'
@@ -246,6 +270,15 @@ try {
       if (Test-Path -LiteralPath $lore -PathType Leaf) {
         throw "Uninstaller left $lore behind"
       }
+      if ($testAppId) {
+        $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($testAppId)_is1"
+        for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $key); $i++) {
+          Start-Sleep -Milliseconds 250
+        }
+        if (Test-Path -LiteralPath $key) {
+          throw "Uninstaller left registry key $key"
+        }
+      }
       if ($memoryBefore -and (Get-DocumentSnapshot) -ne $memoryBefore) {
         throw 'Uninstall changed project memory'
       }
@@ -257,5 +290,5 @@ try {
 }
 
 if ($success) {
-  Write-Host 'PASS: installed CLI init, targets, hooks, status, doctor, handoff, search, JSON, clean sync and uninstall preservation'
+  Write-Host 'PASS: installed CLI init, targets, hooks, status, doctor, handoff, search, JSON, clean sync and uninstall cleanup'
 }
