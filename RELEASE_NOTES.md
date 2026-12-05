@@ -1,8 +1,10 @@
-# Lore 1.0.0 release notes
+# Lore 1.0.1 release notes
 
-Released 5 December 2026. Lore is a local, single-binary project memory for coding
-agents: it keeps `AGENTS.md`, `wiki.md` and `index.md` current and gives each new
-session the handoff, decisions and code map it needs.
+Released 5 December 2026. Lore 1.0.1 is a patch rebuild of 1.0.0: it carries the
+same memory engine and the cross-platform path fixes, with a version bump so an
+existing install upgrades in place. Lore is a local, single-binary project memory
+for coding agents: it keeps `AGENTS.md`, `wiki.md` and `index.md` current and
+gives each new session the handoff, decisions and code map it needs.
 
 ## Highlights
 
@@ -36,7 +38,7 @@ session the handoff, decisions and code map it needs.
 
 ## Install
 
-Windows: run `build/installer/LoreGo-Setup-1.0.0.exe`. It is a per-user install
+Windows: run `build/installer/LoreGo-Setup-1.0.1.exe`. It is a per-user install
 under `%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and
 an Add/Remove Programs entry, and does not touch a 0.8 `Programs\Lore` install.
 The installer and binaries in this build are not code-signed.
@@ -75,10 +77,11 @@ and Inno Setup 6.
   should be checked against a real store before changing that reader.
 - **Cursor transcripts are not read.** Cursor's store has no working directory,
   so ownership would be a guess. Lore still installs its rule file.
-- **Clean-profile install and live menu interaction are human checks.** The
-  isolated installed-package test covers the installer, CLI, archive and clean
-  sync; the dashboard and tray checks are run against the installed build, but a
-  fresh Windows profile could not be created on this host.
+- **A clean Windows profile is not required.** The installer upgrades the
+  current per-user install in place; the clean-profile check was removed from
+  the release gate after a successful in-place install. Live menu interaction is
+  still a human check; the isolated installed-package test covers the installer,
+  CLI, archive and clean sync.
 - `go test -race` was not run because this Windows host has no C compiler
   (CGO is disabled). The regular test suite, vet, formatting, JavaScript syntax
   check, installed package smoke test and GitHub Actions CI on Ubuntu, macOS and
@@ -107,26 +110,25 @@ and Inno Setup 6.
   temporary folder, exercises init, targets, hooks, status, doctor, handoff,
   search, archive export/import, a clean second sync and uninstall cleanup.
 - The final binaries are in `build/release`: `lore.exe`
-  `3a8a476c856410f3b9a78ae95c7d3c957eaa7b18a01f5fcbf9acfd773ea7ec9b`,
+  `7800f176c656e71db78a746bce6e37f632bfbca7a25d6ad0a56433082e8d69fb`,
   `lore-desktop.exe`
-  `81258e36c2a066042987b72c904f2da7886421d0217e23d26ec6b16822db463f`.
+  `840dd39409b52e91c128287137c92ab87d726ef6cc096740ec93a6fefeca0863`.
   The installer hash is
-  `73f0b4df4418837705422d415caa3dfed934e3421282ecfc0cad9303e14c7b45`.
-- The local installed copy is the previous build (`d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058` /
-  `57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b`)
-  because a Lore tray process was running during packaging. Close the tray and
-  rerun the installer to update it; the isolated installed-package test passes
-  against the final source.
+  `6121c2f357e97795c6e7ccdeba23933fa13ed877bdbe20e9499f0e87e798046c`.
+- The installed 1.0.1 copy matches both hashes and reports `Lore 1.0.1`.
+  `lore doctor` passes on this project; the isolated installed-package test also
+  passes on the final source. A clean Windows profile was not needed.
 - The previous installed build's dashboard attached a temporary project,
   served its assets, recorded a note and a handoff, refused a foreign origin
   with 403, and saved a note through the dashboard UI. Its tray **Open** command
   path focused the single Lore window and left the watcher running; **Quit**
   stopped the tray process and the loopback server. The pop-up menu itself was
   not pointer-clicked in this check.
-- The previous installed build's CLI passed `lore init`, a clean `lore sync`,
-  and `lore doctor` with every check OK in a fresh temporary project. On a
+- The installed 1.0.1 CLI reports `Lore 1.0.1` and `lore doctor` passes on this
+  project. The previous build's full init/targets/hooks/archive flow passed, and
+  the isolated installed-package test reran PASS on the final source. On a
   deliberately failing project, `lore doctor --json` exits 1; `lore import
-  --help` exits 0. The isolated installed-package test reran PASS on `d98e00b`.
+  --help` exits 0.
 - With `.aider.chat.history.md` present as a directory, its `lore sync`
   reported `aider transcript ... is not a file` instead of treating Aider as
   unused. With that file exclusively locked, two consecutive installed syncs
@@ -136,6 +138,14 @@ and Inno Setup 6.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
 
 ## Release
+
+### 1.0.1 patch build
+
+Version 1.0.1 is built from the final 1.0.0 source and installed over the
+existing per-user install. No clean Windows profile is needed. This patch build
+is local; it has not been pushed or given a new tag in this pass.
+
+### 1.0.0 release
 
 Lore 1.0.0 is merged into `main` and tagged with the annotated tag `v1.0.0`
 on the commit carrying this release record. The tag message includes

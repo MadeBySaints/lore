@@ -40,7 +40,7 @@ go build -o build\lore.exe .\cmd\lore
 
 ```powershell
 .\bin\package-go-windows.ps1
-.\build\installer\LoreGo-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+.\build\installer\LoreGo-Setup-1.0.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
 `bin/package-go-windows.ps1` needs Go 1.23 or newer and Inno Setup 6; if `rsrc` is on `PATH` it embeds the Lore icon, otherwise it builds without it. The setup script (`pkgbuild/windows-go.iss`) is per-user, installs to `%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and an Add/Remove Programs entry, and never touches a 0.8 `Programs\Lore` install. Uninstall from Add/Remove Programs.
@@ -120,7 +120,7 @@ For a portable copy, `lore export` writes notes, handoffs and digests to a
 versioned archive and `lore import` merges it additively. The format, merge rules
 and redaction are documented in [`docs/archive.md`](docs/archive.md).
 
-[`RELEASE_NOTES.md`](RELEASE_NOTES.md) describes the 1.0.0 release and its known
+[`RELEASE_NOTES.md`](RELEASE_NOTES.md) describes the 1.0.1 release and its known
 limits.
 
 ## Privacy and limits

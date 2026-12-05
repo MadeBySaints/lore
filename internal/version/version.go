@@ -2,4 +2,4 @@
 package version
 
 // Version is the user-visible Lore release.
-const Version = "1.0.0"
+const Version = "1.0.1"

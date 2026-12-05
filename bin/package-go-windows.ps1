@@ -58,4 +58,4 @@ try {
   foreach ($file in $syso) { Remove-Item $file -ErrorAction SilentlyContinue }
 }
 
-Write-Host "Built $(Join-Path $installer 'LoreGo-Setup-1.0.0.exe')"
+Write-Host "Built $(Join-Path $installer 'LoreGo-Setup-1.0.1.exe')"

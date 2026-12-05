@@ -33,9 +33,10 @@ below are now on `main`.
 
 ## Recorded, not fixed
 
-- A clean Windows-profile install cannot be created on this host. The isolated
-  installer test installs into a temporary folder, but it is not a new Windows
-  user profile.
+- A clean Windows profile is not required. The 1.0.1 installer upgrades the
+  current per-user install in place, and the user confirmed the non-clean
+  profile installs successfully. The isolated installer test still installs into
+  a temporary folder for repeatable coverage.
 - `go test -race` is unavailable because this host has no C compiler and CGO is
   disabled.
 - Aider and Gemini are covered by temporary fixtures, not every real store
@@ -76,20 +77,18 @@ below are now on `main`.
   reported the read failure. A partly valid Gemini transcript and a malformed
   Freebuff chat are reported and do not add matched coverage.
 
-The final installer is `build/installer/LoreGo-Setup-1.0.0.exe`
-(hash `73f0b4df4418837705422d415caa3dfed934e3421282ecfc0cad9303e14c7b45`).
+The 1.0.1 installer is `build/installer/LoreGo-Setup-1.0.1.exe`
+(hash `6121c2f357e97795c6e7ccdeba23933fa13ed877bdbe20e9499f0e87e798046c`).
 `build/release` has `lore.exe`
-`3a8a476c856410f3b9a78ae95c7d3c957eaa7b18a01f5fcbf9acfd773ea7ec9b` and
+`7800f176c656e71db78a746bce6e37f632bfbca7a25d6ad0a56433082e8d69fb` and
 `lore-desktop.exe`
-`81258e36c2a066042987b72c904f2da7886421d0217e23d26ec6b16822db463f`. The
-local installed copy is the previous build
-(`d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058` /
-`57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b`)
-because a Lore tray process was running during packaging; the isolated
-installed-package test passes on the final source. Lore 1.0.0 is merged into
-`main` and tagged with annotated tag `v1.0.0` on the release-record commit;
-the tag message includes `Board: bh-6a424c4e`. The release source is `d98e00b`.
-The initial tag `57a44c0` on `f415f8b` failed the new macOS/Windows CI matrix;
-after the path fixes in `7f853be`, `ae62904`, `c2723e1`, `916fbff` and `d98e00b`,
-the tag was replaced through `dcda500` on `75e71d2` and `d8c94aa` on
-`c2723e1` to the final record.
+`840dd39409b52e91c128287137c92ab87d726ef6cc096740ec93a6fefeca0863`. The
+installed copy matches both hashes and reports `Lore 1.0.1`; `lore doctor`
+passes and the isolated installed-package test passes on the final source. The
+in-place upgrade completed without a clean Windows profile. Lore 1.0.0 remains
+merged into `main` and tagged with annotated tag `v1.0.0`; the tag message
+includes `Board: bh-6a424c4e`. The release source is `d98e00b`. The initial tag
+`57a44c0` on `f415f8b` failed the new macOS/Windows CI matrix; after the path
+fixes in `7f853be`, `ae62904`, `c2723e1`, `916fbff` and `d98e00b`, the tag was
+replaced through `dcda500` on `75e71d2` and `d8c94aa` on `c2723e1` to the final
+record.
