@@ -2,7 +2,6 @@ package transcripts
 
 import (
 	"bufio"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,7 +79,7 @@ func (c *collector) parseAider(path, source string) (Session, bool) {
 	}
 	flush()
 	if err := scanner.Err(); err != nil {
-		c.issue(fmt.Sprintf("%s transcript %s: %v", source, path, err))
+		c.storeError(source, path, err)
 		return Session{}, false
 	}
 	if session.Records == 0 {

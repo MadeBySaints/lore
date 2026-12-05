@@ -57,16 +57,24 @@ func TestAiderReportsANonFileHistory(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, ".aider.chat.history.md"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	sessions, _, diag := Collect(root, nil)
+	sessions, seen, diag := Collect(root, nil)
 	if len(sessions) != 0 {
 		t.Fatalf("a non-file Aider history produced sessions: %+v", sessions)
 	}
-	for _, issue := range diag.Issues {
+	assertAiderNotAFile(t, diag.Issues)
+	// A failure must not be stamped, so the next sync still reports it.
+	_, _, diag = Collect(root, seen)
+	assertAiderNotAFile(t, diag.Issues)
+}
+
+func assertAiderNotAFile(t *testing.T, issues []string) {
+	t.Helper()
+	for _, issue := range issues {
 		if strings.Contains(issue, "aider") && strings.Contains(issue, "not a file") {
 			return
 		}
 	}
-	t.Fatalf("a non-file Aider history was silent: %+v", diag.Issues)
+	t.Fatalf("a non-file Aider history was silent: %+v", issues)
 }
 
 func TestAiderIsSilentWhenItWasNeverUsed(t *testing.T) {

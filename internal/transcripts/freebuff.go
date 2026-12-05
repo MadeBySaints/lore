@@ -47,6 +47,7 @@ func freebuffRoot() string {
 func (c *collector) parseFreebuff(path, source string) (Session, bool) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
+		c.storeError(source, path, err)
 		return Session{}, false
 	}
 	var messages []map[string]any

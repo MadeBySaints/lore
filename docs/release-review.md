@@ -17,6 +17,7 @@ fixes below are now on `briefing`.
 | Failed dashboard attach, note and sync writes returned HTTP 200 with an `error` body. | They now return a real 500. `TestHandoffAPIReportsInvalidAndFailedWrites` covers a failed note and sync. |
 | `lore export` wrote a sensitive archive world-readable on Unix. | Added `fsutil.WritePrivate` and used it for archive output. Windows has no Unix mode bits, so this is a best-effort guard there. |
 | An existing but unreadable Aider or Gemini store looked like an absent optional store. | Aider's history path is now visited like every other transcript: a stat failure is reported, a non-file path is reported, and only a missing history stays silent. Gemini reports open and decode errors as a diagnostic without counting matched coverage. `TestAiderReportsANonFileHistory` and `TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched`. |
+| A transcript whose read failed was still stamped, so the next sync skipped it and the diagnostic vanished. | Failed transcript reads are not cached. Aider and Gemini retry on every sync until readable, with `TestAiderLockedHistoryIsRetried` and the two-sync malformed Gemini test. |
 | Gemini recorded `matched` coverage before parsing, so an empty or malformed file looked read. | `coverMatched` runs only after a session produces records. Existing Gemini and Aider ownership tests still pass. |
 | Project discovery stripped leading and trailing whitespace from git paths. | Exact `git ls-files -z` paths are no longer trimmed in `internal/project/gitmap.go` and `scan.go`. |
 | The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
@@ -39,6 +40,9 @@ fixes below are now on `briefing`.
 - A shortcut that requests the tray cannot add an icon to a dashboard already
   running without `--tray`; README now says to close it and reopen from the
   shortcut.
+- The tray smoke test posts `WM_COMMAND` directly. It verifies the Open and Quit
+  handlers and the resulting process state, not the rendered pop-up menu or a
+  pointer click.
 
 ## Verification
 
@@ -55,11 +59,12 @@ fixes below are now on `briefing`.
 - Installed clean temporary project: `lore init`, `lore sync`, `lore doctor` all
   reports OK.
 - Installed dashboard and tray: attach, watcher, note, handoff, assets, foreign
-  origin 403, UI note save, tray Open focusing the single Lore window, and tray
-  Quit stopping the loopback server.
+  origin 403, UI note save, tray Open command focusing the single Lore window,
+  and tray Quit command stopping the loopback server.
 - Installed failure paths: `lore doctor --json` exits 1 on a failing project;
   `lore import --help` exits 0; `lore export` writes the archive; an Aider
-  history path that is a directory is reported, not silently skipped.
+  history path that is a directory is reported, not silently skipped, and a
+  locked Aider history is retried instead of being cached as read.
 
 The reviewed build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`;
 both installed hashes match `build/release`. Nothing was merged, pushed or

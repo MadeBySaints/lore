@@ -274,9 +274,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if result.Skipped {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(http.StatusConflict)
-		writeJSON(w, map[string]any{
+		writeJSONStatus(w, http.StatusConflict, map[string]any{
 			"error":   "Another Lore process is writing this project; try again in a moment.",
 			"skipped": true,
 		})

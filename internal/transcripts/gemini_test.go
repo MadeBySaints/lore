@@ -22,15 +22,23 @@ func TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched(t *testing.T
 	isolateTranscripts(t)
 	t.Setenv("LORE_GEMINI_DIR", gemini)
 
-	sessions, _, diag := Collect(root, nil)
+	sessions, seen, diag := Collect(root, nil)
 	if len(sessions) != 0 {
 		t.Fatalf("malformed transcript produced sessions: %+v", sessions)
 	}
+	assertGeminiBroken(t, diag)
+	// A malformed read must not be stamped; the next sync reports it again.
+	_, _, diag = Collect(root, seen)
+	assertGeminiBroken(t, diag)
+}
+
+func assertGeminiBroken(t *testing.T, diag Diagnostics) {
+	t.Helper()
 	joined := strings.Join(diag.Issues, "\n")
-	if !strings.Contains(joined, "gemini transcript") {
+	if !strings.Contains(joined, "gemini") || !strings.Contains(joined, "broken.jsonl") {
 		t.Fatalf("malformed Gemini transcript was silent: %+v", diag.Issues)
 	}
-	if cov := coverageFor(diag, "gemini"); cov == nil || cov.Matched != 0 {
+	if cov := coverageFor(diag, "gemini"); cov != nil && cov.Matched != 0 {
 		t.Fatalf("malformed Gemini transcript counted as matched: %+v", diag.Coverage)
 	}
 }

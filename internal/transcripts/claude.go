@@ -62,6 +62,7 @@ type claudeLine struct {
 func (c *collector) parseClaude(path, source string) (Session, bool) {
 	f, err := os.Open(path)
 	if err != nil {
+		c.storeError(source, path, err)
 		return Session{}, false
 	}
 	defer f.Close()
@@ -120,6 +121,10 @@ func (c *collector) parseClaude(path, source string) (Session, bool) {
 				session.Did = clip(text, didLimit)
 			}
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		c.storeError(source, path, err)
+		return Session{}, false
 	}
 	if session.ID == "" {
 		session.ID = strings.TrimSuffix(filepath.Base(path), ".jsonl")

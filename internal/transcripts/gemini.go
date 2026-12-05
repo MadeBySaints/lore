@@ -3,7 +3,6 @@ package transcripts
 import (
 	"bufio"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -139,7 +138,7 @@ func (c *collector) parseGemini(path, source string) (Session, bool) {
 		var doc geminiDocument
 		if err := decoder.Decode(&doc); err != nil {
 			if err != io.EOF {
-				c.issue(fmt.Sprintf("%s transcript %s: %v", source, path, err))
+				c.storeError(source, path, err)
 			}
 			break
 		}
