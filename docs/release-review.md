@@ -21,6 +21,7 @@ below are now on `main`.
 | Gemini recorded `matched` coverage before parsing, so an empty or malformed file looked read. | `coverMatched` runs only after a session produces records. Existing Gemini and Aider ownership tests still pass. |
 | Project discovery stripped leading and trailing whitespace from git paths. | Exact `git ls-files -z` paths are no longer trimmed in `internal/project/gitmap.go` and `scan.go`. |
 | A worktree session was dropped on macOS and Windows CI because git reported the worktree's real path while the transcript recorded a symlinked or short temp path. | `canonicalPath` resolves both sides before matching, and the worktree test prints the root, worktree and git list when it fails. The new GitHub Actions matrix passes on Ubuntu, macOS and Windows. |
+| A symlinked project root could own a session but drop its changed/read files because `relPath` used the unresolved root, and a new file that did not exist yet could not be resolved through its parent. | `owns` uses the resolved root for matching, `relPath` resolves the nearest existing ancestor and keeps the missing tail, and `TestSymlinkedProjectRootMatchesAndRelativizesFiles` covers an existing and a new file. |
 | The installed-package test did not assert that its AppId, source and section substitutions succeeded. | `bin/test-installed-cli.ps1` now fails if the production AppId or release paths survive, or if the generated test paths, `[Icons]` removal or `[Run]` removal did not apply. The isolated test passes. |
 | `lore import --help` treated `--help` as an archive path. | The manual parser prints usage and exits 0. Verified against the installed binary. |
 | The dashboard's Handoff save had no network-error feedback, the dialog had no dialog semantics or Escape close, and the 15-second status refresh rebuilt the composer and dropped a note being typed. | Added error feedback, dialog semantics, Escape/focus return, and draft/focus preservation across refresh. Checked in the installed dashboard: a note saved through the UI. |
@@ -55,10 +56,11 @@ below are now on `main`.
 - `node --check internal/server/web/app.js`: passes.
 - `git diff --check`: passes.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
-- `bin/test-installed-cli.ps1`: PASS, including the isolated installer,
-  instruction targets, Claude hooks, both MCP registrations, status, doctor,
-  handoff, search, JSON, archive notes/handoffs/session, a clean second sync,
-  uninstall cleanup and memory preservation.
+- `bin/test-installed-cli.ps1`: PASS on the final source, including the
+  isolated installer, instruction targets, Claude hooks, both MCP
+  registrations, status, doctor, handoff, search, JSON, archive
+  notes/handoffs/session, a clean second sync, uninstall cleanup and memory
+  preservation.
 - Installed clean temporary project: `lore init`, `lore sync`, `lore doctor` all
   reports OK.
 - Installed dashboard and tray: attach, watcher, note, handoff, assets, foreign
@@ -71,10 +73,14 @@ below are now on `main`.
   reported the read failure. A partly valid Gemini transcript and a malformed
   Freebuff chat are reported and do not add matched coverage.
 
-The final build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`.
+The final build is installed from `build/installer/LoreGo-Setup-1.0.0.exe`
+(hash `4277276bed240121e645504d6f817ff02479caf8e108b141670bff86b2c46d31`).
 The installed `lore.exe` hash is
-`9aa50dd942c108da1309eae5de76cda75407e86da4bde9899a0a3084b29b4847` and
+`d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058` and
 `lore-desktop.exe` is
-`d39a29e751e42a00fe1b9d42cfd9739404cdb0f86e6ac72c50c8d05cd3d83eac`, both
-matching `build/release`. Lore 1.0.0 is merged into `main` and tagged with the
-annotated tag `v1.0.0`; the tag message includes `Board: bh-6a424c4e`.
+`57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b`, both
+matching `build/release`. Lore 1.0.0 is merged into `main` at `c2723e1` and
+tagged with annotated tag `v1.0.0` (object `d8c94aa`); the tag message includes
+`Board: bh-6a424c4e`. The initial tag `57a44c0` on `f415f8b` failed the new
+macOS/Windows CI matrix; after the path fixes in `7f853be`, `ae62904` and
+`c2723e1`, the tag was replaced at `c2723e1`.

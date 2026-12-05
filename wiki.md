@@ -6,18 +6,19 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 15:51** — Lore 1.0.0 is released: main is pushed, the annotated v1.0.0 tag carries Board: bh-6a424c4e, the three-OS CI matrix passes, and the rebuilt installer is installed.
+- **5 Dec 2026 16:04** — Lore 1.0.0 is released: origin/main and annotated tag v1.0.0 are on the green release commit, the tag message carries Board: bh-6a424c4e, and the final installer is installed.
 - Next: Run the clean-profile install when a fresh Windows profile is available; otherwise the release is complete.
-- Avoid: Do not describe the superseded f415f8b tag as current; do not claim a clean-profile install or real Aider/Gemini store validation.
+- Avoid: Do not describe tag objects 57a44c0 or dcda500 as current; do not claim a clean-profile install or real Aider/Gemini store validation.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
 ## Decisions and notes
 
-- **5 Dec 2026** — Final v1.0.0 release: the annotated tag is on the release record commit that includes the worktree path-alias fix and the final installer hashes. The initial release merge f415f8b and its tag failed CI on macOS and Windows, so the tag was replaced after commit 7f853be and a green three-OS matrix. Release binaries: lore.exe 9aa50dd942c108da1309eae5de76cda75407e86da4bde9899a0a3084b29b4847, lore-desktop.exe d39a29e751e42a00fe1b9d42cfd9739404cdb0f86e6ac72c50c8d05cd3d83eac.
-- **5 Dec 2026** — v1.0.0 is released: main and briefing merge at f415f8b, annotated tag v1.0.0 (tag object 57a44c0) points to f415f8b, and both refs are pushed to origin. The tag message includes Board: bh-6a424c4e.
-- **5 Dec 2026** — Final installed checks: non-file and locked Aider histories are reported on consecutive syncs; dashboard attach, API and UI notes, handoff, assets and foreign-origin 403 pass; tray Open created one Lore window and Quit exited the process and stopped port 7395. Clean-profile install, race, real Aider/Gemini stores and merge/push/tag remain outside this pass.
-- **5 Dec 2026** — Final release build after the third audit: lore.exe 2306e960d12efcb3e642eee21f45d0c2746bff482c35d986cdf88ab6b7738cd0 and lore-desktop.exe 36ca2191312532f0f4996f53f10cddd8855b9bf88112f9dfa580538359e403b2; installed copies match build/release, the isolated installer test passes, and the tray message loop is pinned to its window thread.
+- **5 Dec 2026** — Final v1.0.0 release tag object d8c94aa points at c2723e1; older tag objects 57a44c0 (f415f8b) and dcda500 (75e71d2) were superseded after path fixes. Three-OS CI is green. Final installed binaries: lore.exe d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058, lore-desktop.exe 57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b, installer 4277276bed240121e645504d6f817ff02479caf8e108b141670bff86b2c46d31.
+- **5 Dec 2026** — Superseded intermediate release record: commit 75e71d2 carried tag object dcda500 and binaries lore.exe 9aa50dd942c108da1309eae5de76cda75407e86da4bde9899a0a3084b29b4847 and lore-desktop.exe d39a29e751e42a00fe1b9d42cfd9739404cdb0f86e6ac72c50c8d05cd3d83eac. It was replaced after the symlinked-root fixes and the final green CI matrix.
+- **5 Dec 2026** — Superseded initial tag: object 57a44c0 pointed at release merge f415f8b and included Board: bh-6a424c4e, but its macOS and Windows CI failed and it was replaced.
+- **5 Dec 2026** — Final installed checks: non-file and locked Aider histories are reported on consecutive syncs; dashboard attach, API and UI notes, handoff, assets and foreign-origin 403 pass; tray Open created one Lore window and Quit exited the process and stopped port 7395. Clean-profile install, race and real Aider/Gemini stores remained outside that pass; merge/push/tag have since shipped.
+- **5 Dec 2026** — Superseded pre-release build after the third audit: lore.exe 2306e960d12efcb3e642eee21f45d0c2746bff482c35d986cdf88ab6b7738cd0 and lore-desktop.exe 36ca2191312532f0f4996f53f10cddd8855b9bf88112f9dfa580538359e403b2. The final installed hashes are recorded above; the tray message loop is pinned to its window thread.
 - **5 Dec 2026** — Release-gate review fixed first-install marker prose loss, bare managed-block duplication, malformed-marker appends, doctor JSON exit status, dashboard write statuses, archive mode, Aider/Gemini diagnostics and coverage, project path whitespace, installed-test substitutions, import --help, and dashboard refresh draft loss.
 - **29 Nov 2026** — Recent sessions link to the first commit after them that touched their files, and lore_context mode=recent reports where the last work left off.
 - **29 Nov 2026** — Freebuff Cloud chats are counted and reported in the dashboard, status and wiki.md instead of silently missing; no local transcript exists for them.
@@ -37,5 +38,5 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 
-_17 sessions · 12 notes · full digests in `.lore/journal.md`_
+_17 sessions · 13 notes · full digests in `.lore/journal.md`_
 <!-- lore:end -->

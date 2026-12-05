@@ -107,10 +107,11 @@ and Inno Setup 6.
   temporary folder, exercises init, targets, hooks, status, doctor, handoff,
   search, archive export/import, a clean second sync and uninstall cleanup.
 - The rebuilt package is installed under `%LOCALAPPDATA%\Programs\LoreGo`; its
-  `lore.exe` hash is `9aa50dd942c108da1309eae5de76cda75407e86da4bde9899a0a3084b29b4847`
+  `lore.exe` hash is `d7dd82e4464df3ec0cef2d0e6658843c8365c5d45363580eaa1ed106956e5058`
   and its `lore-desktop.exe` hash is
-  `d39a29e751e42a00fe1b9d42cfd9739404cdb0f86e6ac72c50c8d05cd3d83eac`,
-  both matching `build/release`.
+  `57f379c5b4717249c852cfdccc853f65c2d6b562bea3597dba1717166c3ad63b`,
+  both matching `build/release`. The installer hash is
+  `4277276bed240121e645504d6f817ff02479caf8e108b141670bff86b2c46d31`.
 - The installed dashboard attached a temporary project, served its assets,
   recorded a note and a handoff, refused a foreign origin with 403, and saved a
   note through the dashboard UI. The installed tray's **Open** command path
@@ -130,7 +131,19 @@ and Inno Setup 6.
 
 ## Release
 
-Lore 1.0.0 is merged into `main` and tagged with the annotated tag `v1.0.0`.
-The tag message includes `Board: bh-6a424c4e`. The release commit passed CI on
-Ubuntu, macOS and Windows, and the rebuilt installer is installed with hashes
-matching `build/release`.
+Lore 1.0.0 is merged into `main` at commit `c2723e1` and tagged with the
+annotated tag `v1.0.0` (tag object `d8c94aa`). The tag message includes
+`Board: bh-6a424c4e`. The release commit passed CI on Ubuntu, macOS and
+Windows, and the rebuilt installer is installed with hashes matching
+`build/release`.
+
+### Tag history
+
+The first tag object `57a44c0` was created on release merge `f415f8b`. Its new
+CI matrix failed on macOS and Windows, so it was never a valid release. Commit
+`7f853be` fixed worktree path aliases, and `ae62904` with `c2723e1` made a
+symlinked project root and new files relativize consistently. After a green
+three-OS matrix, `v1.0.0` was replaced with tag object `d8c94aa` on `c2723e1`.
+`75e71d2` was the intermediate green tag target; `dcda500` was its tag object.
+The tag had no release assets, and moving it was preferable to publishing a
+known-broken 1.0.0.
