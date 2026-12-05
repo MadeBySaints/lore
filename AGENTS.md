@@ -28,6 +28,18 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 Read `docs/handoff.md` first for the implementation and its invariants.
 `README.md` describes installation and the user-facing workflows.
 
+## BoardHydra commit references
+
+The roadmap lives on BoardHydra. A card's GitHub tag is `bh-` plus the last eight
+characters of its id; the card shows the exact tag. When a commit advances or
+documents a card, put the tag in the commit body:
+
+    Board: bh-1a2b3c4d
+
+Auto-pinning also needs the BoardHydra GitHub App installed on the linked
+repository and Auto-pin enabled. Copy the tag from the card, tag only cards the
+commit advances or documents, and do not tag unrelated work.
+
 ## Architecture
 
 Lore is one Go binary. The CLI, the Claude Code hook, the MCP stdio server, the
