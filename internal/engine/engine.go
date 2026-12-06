@@ -37,6 +37,8 @@ type Result struct {
 	// Issues are stores that could not be read, so silence is never mistaken
 	// for an empty project.
 	Issues []string `json:"issues,omitempty"`
+	// Conflicts are preserved managed blocks that need a person's review.
+	Conflicts []string `json:"conflicts,omitempty"`
 	// Coverage counts the transcripts read per source and how many belong to
 	// this project.
 	Coverage []transcripts.Coverage `json:"coverage,omitempty"`
@@ -159,6 +161,7 @@ type Status struct {
 	Freebuff  bool                   `json:"freebuff"`
 	CloudOnly int                    `json:"cloudOnly,omitempty"`
 	Issues    []string               `json:"issues,omitempty"`
+	Conflicts []string               `json:"conflicts,omitempty"`
 	Coverage  []transcripts.Coverage `json:"coverage,omitempty"`
 	// Handoff is the newest agent-authored briefing, when there is one.
 	Handoff   string    `json:"handoff,omitempty"`
@@ -273,6 +276,7 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	result.Notes = len(st.Notes)
 	result.CloudOnly = st.Diagnostics.CloudOnly
 	result.Issues = st.Diagnostics.Issues
+	result.Conflicts = st.Diagnostics.Conflicts
 	result.Coverage = st.Diagnostics.Coverage
 	if notifySync && (len(result.Created) > 0 || len(result.Updated) > 0 || len(sessions) > 0) {
 		emit(root, &result, notify.Event{
@@ -412,9 +416,9 @@ func setManagedBlock(root string, st *state.State, name, body string, now time.T
 				if err := fsutil.WriteString(filepath.Join(root, filepath.FromSlash(conflictRel)), current+"\n"); err != nil {
 					return false, err
 				}
-				issue := fmt.Sprintf("%s was edited outside Lore; the previous block was saved to %s", name, conflictRel)
-				st.Diagnostics.Issues = append(st.Diagnostics.Issues, issue)
-				result.Issues = append(result.Issues, issue)
+				conflict := fmt.Sprintf("%s was edited outside Lore; the previous block was saved to %s", name, conflictRel)
+				st.Diagnostics.Conflicts = append(st.Diagnostics.Conflicts, conflict)
+				result.Conflicts = append(result.Conflicts, conflict)
 			}
 		}
 	}
@@ -624,6 +628,7 @@ func Inspect(root string) (Status, error) {
 	status.LastSync = st.LastSync
 	status.CloudOnly = st.Diagnostics.CloudOnly
 	status.Issues = st.Diagnostics.Issues
+	status.Conflicts = st.Diagnostics.Conflicts
 	status.Coverage = st.Diagnostics.Coverage
 	if h := st.LatestHandoff(); h != nil {
 		status.Handoff = h.Summary

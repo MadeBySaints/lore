@@ -156,7 +156,7 @@ func TestSyncRecoversABareManagedBlockWithoutDuplicatingMarkers(t *testing.T) {
 	if !strings.Contains(text, "## Project memory (Lore)") {
 		t.Fatalf("managed block was not restored:\n%s", text)
 	}
-	if len(result.Issues) == 0 {
+	if len(result.Conflicts) == 0 {
 		t.Fatal("the hand-edited bare block was not reported")
 	}
 	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "AGENTS.md.*.md"))
@@ -180,8 +180,8 @@ func TestSyncDoesNotTreatCRLFAsAnExternalEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Issues) != 0 {
-		t.Fatalf("CRLF was reported as an external edit: %+v", result.Issues)
+	if len(result.Issues) != 0 || len(result.Conflicts) != 0 {
+		t.Fatalf("CRLF was reported as an external edit: issues=%+v conflicts=%+v", result.Issues, result.Conflicts)
 	}
 	if conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(conflicts) != 0 {
 		t.Fatalf("CRLF created conflict copies: %v", conflicts)
@@ -345,8 +345,8 @@ func TestSyncPreservesAnEditedManagedBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(result.Issues, "\n"), "edited outside Lore") {
-		t.Fatalf("sync did not report the conflict: %+v", result.Issues)
+	if !strings.Contains(strings.Join(result.Conflicts, "\n"), "edited outside Lore") {
+		t.Fatalf("sync did not report the conflict: %+v", result.Conflicts)
 	}
 	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md"))
 	if len(conflicts) != 1 {

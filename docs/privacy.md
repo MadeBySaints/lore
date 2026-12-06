@@ -26,9 +26,10 @@ never opens one, and match text never contains a transcript path.
 `lore sync`, `lore context`, `lore search`, the hooks and MCP all operate on one
 project root at a time. The dashboard runs one independent watcher per attached
 project; each watcher reads only its own project and writes only its own memory.
-`lore search --all` is the only cross-project read, and it exists only when the
-caller types the flag. `lore projects` lists attached paths without reading their
-memory.
+Cross-project reads are explicit: `lore projects` and the dashboard portfolio
+read each project's rendered state for counts, handoff and conflicts, and
+`lore search --all` reads rendered memory for matches. None of them opens a
+transcript, and search still exists only when the caller types the flag.
 
 ## What may cross a project boundary
 
@@ -63,9 +64,10 @@ No webhook is sent unless `LORE_WEBHOOK_URL` is set. A non-loopback URL is
 refused unless `LORE_WEBHOOK_ALLOW_REMOTE=1`, because posting memory events off
 the machine is a different privacy decision than a local board listening. The
 payload carries the event name, the project's base name, counts, timestamps and
-the rendered note or handoff text; it never carries a transcript, a full project
-path or a provider path. A receiver should still verify `LORE_WEBHOOK_TOKEN`
-before trusting a request.
+the rendered note or handoff text; it never carries a transcript or a provider
+path, and Lore adds no full project path. Text you record is sent as written
+after secret redaction, so it can contain a path you typed. A receiver should
+still verify `LORE_WEBHOOK_TOKEN` before trusting a request.
 
 ## Ownership and multi-user use
 

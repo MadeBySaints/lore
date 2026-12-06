@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -164,6 +165,7 @@ func cmdInit(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
+	warnWebhook(result.Result)
 	cfg := config.Load()
 	cfg.Remember(root, bank.Name(root))
 	if err := cfg.Save(); err != nil {
@@ -455,6 +457,7 @@ func cmdImport(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
+	warnWebhook(result.Result)
 	if jsonOut {
 		printJSON(result)
 		return
@@ -640,7 +643,11 @@ func cmdDesktop(args []string) {
 			fmt.Fprintln(os.Stderr, "lore:", err)
 		}
 	}()
-	fmt.Println("Lore is running from the notification area.")
+	if runtime.GOOS == "windows" {
+		fmt.Println("Lore is running from the notification area.")
+	} else {
+		fmt.Println("Lore is running in the foreground; press Ctrl+C to stop.")
+	}
 	if err := tray.Run(tray.Config{Tip: "Lore - project memory", Open: func() { showDashboard(url) }}); err != nil {
 		fatal("%v", err)
 	}

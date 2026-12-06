@@ -1,4 +1,5 @@
 <!-- lore:start -->
+<!-- lore:managed -->
 Lore keeps this project's memory in these files:
 - wiki.md — decisions, the latest handoff and the current state
 - index.md — the code map

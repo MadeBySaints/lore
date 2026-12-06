@@ -81,6 +81,9 @@ func MeaningfulSessions(in []Session) []Session {
 type Diagnostics struct {
 	CloudOnly int      `json:"cloudOnly,omitempty"`
 	Issues    []string `json:"issues,omitempty"`
+	// Conflicts are managed blocks a person edited outside Lore. They are
+	// warnings with a preserved copy, not unreadable stores.
+	Conflicts []string `json:"conflicts,omitempty"`
 	// DesktopRead records whether the Desktop store was parsed this run. When it
 	// was not, the engine keeps the last known Cloud count instead of resetting
 	// it to zero.

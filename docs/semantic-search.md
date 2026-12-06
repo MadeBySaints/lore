@@ -23,8 +23,10 @@ not always present:
 | what did the release review change | note 7 (release gate) | **1** | **1** |
 
 Top-3 accuracy was **5/7 for BM25 and 5/7 for embeddings**, with different
-failures. The embedding model found three paraphrases that BM25 missed, and
-missed two that BM25 found. There is no net quality win to justify the cost.
+failures. The method is reproducible with `python bin/eval-semantic.py`; it
+requires a local Ollama with `embeddinggemma`. The embedding model found two paraphrases that BM25 missed (sync lock and
+non-Windows build), and missed two that BM25 found (Obsidian and model picker).
+There is no net quality win to justify the cost.
 
 ## Cost on the same machine
 

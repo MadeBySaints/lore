@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/bank"
 	"lore/internal/brief"
 	"lore/internal/config"
 	"lore/internal/portfolio"
@@ -43,28 +42,17 @@ func portfolioEntries(projects []config.Project) []portfolioEntry {
 func portfolioSearch(projects []config.Project, query string, limit int) []portfolioHit {
 	hits := make([]portfolioHit, 0, len(projects))
 	for _, project := range projects {
-		name := project.Name
-		if name == "" {
-			name = bank.Name(project.Path)
-		}
-		hit := portfolioHit{Name: name, Path: project.Path}
-		if info, err := os.Stat(project.Path); err != nil || !info.IsDir() {
-			hit.Error = "folder not found"
+		// One readability check is shared with `lore projects` and the
+		// dashboard, so a corrupt state file is reported here instead of
+		// looking like an empty project with no matches.
+		entry := portfolio.EntryFor(project)
+		hit := portfolioHit{Name: entry.Name, Path: entry.Path}
+		if entry.Error != "" {
+			hit.Error = entry.Error
 			hits = append(hits, hit)
 			continue
 		}
-		root, err := bank.Resolve(project.Path)
-		if err != nil {
-			hit.Error = err.Error()
-			hits = append(hits, hit)
-			continue
-		}
-		if !portfolio.Initialized(root) {
-			hit.Error = "no memory yet (run lore init)"
-			hits = append(hits, hit)
-			continue
-		}
-		hit.Text = brief.Search(root, query, limit)
+		hit.Text = brief.Search(entry.Resolved, query, limit)
 		hits = append(hits, hit)
 	}
 	return hits

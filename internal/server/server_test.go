@@ -196,6 +196,80 @@ func TestHealthOfReportsActionableChecks(t *testing.T) {
 	if got := healthOf(missing, 0, "", now); got.Level != "warn" || !strings.Contains(strings.Join(got.Details, " "), "wiki.md") {
 		t.Fatalf("missing wiki = %+v", got)
 	}
+	preserved := base
+	preserved.Conflicts = []string{"wiki.md was edited outside Lore; the previous block was saved to .lore/conflicts/wiki.md.x.md"}
+	got = healthOf(preserved, 1, "", now)
+	if got.Level != "warn" || strings.Contains(strings.Join(got.Details, " "), "Could not read") {
+		t.Fatalf("a preserved block was treated as unreadable: %+v", got)
+	}
+	if len(got.Details) != 1 {
+		t.Fatalf("a preserved block was counted twice: %+v", got.Details)
+	}
+}
+
+func TestDashboardReportsCorruptStateAsBadHealth(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	if _, err := dashboard.Attach(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".lore", "state.json"), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	status := dashboard.snapshot()
+	if status.Health.Level != "bad" || !strings.Contains(status.Health.Summary, "cannot be read") {
+		t.Fatalf("corrupt state health = %+v", status.Health)
+	}
+	if len(status.Health.Details) == 0 || !strings.Contains(status.Health.Details[0], "state.json") {
+		t.Fatalf("corrupt state details = %+v", status.Health.Details)
+	}
+}
+
+func TestSelectingAWatchedProjectDoesNotRewriteMemory(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+	if _, err := dashboard.Attach(root); err != nil {
+		t.Fatal(err)
+	}
+	indexPath := filepath.Join(root, "index.md")
+	before, err := os.ReadFile(indexPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := postJSON(t, server.URL+"/api/project", map[string]string{"path": root})
+	if response["ok"] != true {
+		t.Fatalf("select failed: %v", response)
+	}
+	after, err := os.ReadFile(indexPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("selecting an already-watched project rewrote index.md")
+	}
+	if conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(conflicts) != 0 {
+		t.Fatalf("selecting a project created conflicts: %v", conflicts)
+	}
 }
 
 func TestResumeWatchesRememberedProjects(t *testing.T) {
