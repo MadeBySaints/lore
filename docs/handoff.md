@@ -173,7 +173,9 @@ as it is unless the task asks for a visual change; the layout is deliberate.
 Cross-origin writes are refused. The page opens in an Edge app window; `--tray`
 adds a notification-area icon (Open/Quit) so the window can be closed without
 stopping the watcher, and a second launch focuses the window that is already
-open.
+open. `/mobile` is a read-only phone-sized view of the latest handoff, health and
+counts on the same loopback origin; it exposes no transcript or project path and
+has no write action or sync protocol.
 
 ### Validation
 
