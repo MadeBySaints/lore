@@ -171,6 +171,36 @@ func TestWikiKeepsItsCaps(t *testing.T) {
 	}
 }
 
+func TestJournalRetentionShortensOnlyTheView(t *testing.T) {
+	now := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+	st := &state.State{
+		Version:   state.Version,
+		Retention: state.Retention{JournalSessions: 1},
+	}
+	for i := 0; i < 3; i++ {
+		st.Sessions = append(st.Sessions, transcripts.Session{
+			ID:     fmt.Sprintf("s%d", i),
+			Source: "codex",
+			Title:  fmt.Sprintf("session %d", i),
+			Ended:  now.Add(-time.Duration(i) * time.Hour),
+			Did:    fmt.Sprintf("result %d", i),
+		})
+	}
+	docs, err := Bank("/home/dev/demo", st, project.Snapshot{TotalFiles: 1}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(docs.Journal, "session 0") || strings.Contains(docs.Journal, "session 1") {
+		t.Fatalf("journal retention did not keep only the newest digest:\n%s", docs.Journal)
+	}
+	if !strings.Contains(docs.Journal, "showing the newest 1") || !strings.Contains(docs.Journal, "3 sessions") {
+		t.Fatalf("journal footer does not describe the cap:\n%s", docs.Journal)
+	}
+	if len(st.Sessions) != 3 {
+		t.Fatalf("rendering changed the stored digests: %d", len(st.Sessions))
+	}
+}
+
 func TestCommittedDocumentsRedactPackageCommitAndBranchSecrets(t *testing.T) {
 	token := "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
 	st := &state.State{Version: state.Version, Sessions: []transcripts.Session{{

@@ -144,6 +144,35 @@ func TestAddNoteRedactsCredentialsAndKeepsTextValid(t *testing.T) {
 	}
 }
 
+func TestRetentionValidationAndMigrationDefault(t *testing.T) {
+	if err := (Retention{JournalSessions: 10, JournalBytes: 8192}).Validate(); err != nil {
+		t.Fatalf("a valid policy was refused: %v", err)
+	}
+	for _, bad := range []Retention{
+		{JournalSessions: -1},
+		{JournalBytes: -1},
+		{JournalBytes: 1024},
+	} {
+		if err := bad.Validate(); err == nil {
+			t.Fatalf("policy %+v was accepted", bad)
+		}
+	}
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(Path(root), []byte(`{"version":2,"notes":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Version != Version || st.Retention != (Retention{}) {
+		t.Fatalf("schema 2 migration = %+v", st)
+	}
+}
+
 func TestCleanCardURL(t *testing.T) {
 	good := map[string]string{
 		"": "",

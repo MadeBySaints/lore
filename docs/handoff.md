@@ -63,14 +63,17 @@ Lore's integrations. A managed block edited outside Lore is copied to
 
 ### State
 
-`state.json` carries `version` (currently 2). `Load` refuses a newer schema
+`state.json` carries `version` (currently 3). `Load` refuses a newer schema
 instead of overwriting it, fills defaults for an older one, and records that a
 migration happened; `Save` then copies the original to `state.json.bak` before
 the first rewrite. Changing the shape of `State` means bumping `Version` and
 adding the conversion to `migrate`. Notes and handoffs are redacted before they
 are stored, because `wiki.md` is committed while the transcript they came from
 is not. Schema 2 adds `handoffs`, `forgotten` (source+session tombstones) and
-`blocks` (managed-block hashes for conflict detection).
+`blocks` (managed-block hashes for conflict detection). Schema 3 adds the
+optional journal retention policy used by `lore retain`; every digest stays in
+state, so the cap changes only the rendered journal. `lore prune` writes an
+archive and a `.lore/state.json.pre-prune` copy before removing old digests.
 
 ### Portable archive
 
