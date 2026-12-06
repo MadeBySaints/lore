@@ -1,7 +1,8 @@
-; The build passes /DAppVersion from internal/version/version.go; the fallback
-; keeps a direct ISCC invocation working.
+; The supported build (bin/package-go-windows.ps1) passes /DAppVersion from
+; internal/version/version.go. Refuse a bare ISCC run rather than embed a second
+; hand-maintained copy of the release string.
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #error AppVersion is not defined; build the installer with bin/package-go-windows.ps1
 #endif
 
 [Setup]

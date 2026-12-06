@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 22:58** — Finished the December 2026 board pass: both Inbox cards and all four Backlog cards are shipped; the Freebuff Cloud export and Cursor cards were removed, and Cursor support is gone from the code, tests and docs. The board is 35 shipped and 1 blocked. The installed Windows package test passes with the legacy Cursor cleanup, and GitHub Actions is green on 1a2dc27 including the Unix archive package j…
-- Next: Validate the Gemini and Aider readers when a real store exists, then close the final Blocked card.
-- Avoid: Do not claim Cursor support, a live Gemini/Aider validation, or a Freebuff Cloud export; no real Gemini/Aider store was available on this machine.; Do not describe the BoardHydra card link as sync or import card text; it is a validated read-only https link.; Do not claim the mobile view has a sync protocol, LAN access or home-screen installation; /mobile is a loopback-only read-only page.
+- **6 Dec 2026 07:28** — Updated this machine's installed Lore to state schema 3 and added bin/deploy-local.ps1, which builds both binaries and the per-user installer, installs in place, and refuses a build whose release string or state schema does not match the source. Refreshed build/lore.exe, which still reproduced the schema-2 error, and made the installer version come from internal/version/version.go.
+- Next: Validate the Gemini and Aider readers when a real store exists, then close the final Blocked board card.
+- Avoid: Do not run a source build for daily use: the shim, hooks and MCP servers run the installed binary at %LOCALAPPDATA%\Programs\LoreGo\lore.exe, so run bin/deploy-local.ps1 after changing cmd/, internal/, bin/ or pkgbuild/.; Do not add a second copy of the release string; the installer version comes from internal/version/version.go.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
@@ -139,8 +139,8 @@ live provider sign-in and installed-CLI validation.
 
 The project shim, the Claude hooks, both MCP registrations and the shortcuts run
 the installed binary at `%LOCALAPPDATA%\Programs\LoreGo\lore.exe`, so a source
-change is not live on this machine until it is installed. After any change under
-`cmd/` or `internal/`, run:
+change is not live on this machine until it is installed. After any change to
+`cmd/`, `internal/`, `bin/` or `pkgbuild/`, run:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File bin/deploy-local.ps1
 
