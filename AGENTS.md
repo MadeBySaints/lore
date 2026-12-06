@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 19:52 · freebuff / Buffy** — This pass made Lore watch every attached project at once (one independent watcher each), added the portfolio view and lore search --all, and completed 11 roadmap cards: privacy boundary, cross-project search, portfolio dashboard, lore note, weekly recap, release matrix, memory health chip, context-quality measurement, semantic-search evaluation, provider source guide and opt-in local webhooks. Th…
-- Next: Remaining roadmap: BoardHydra read-only card link, shared team memory design, retention controls, cross-platform installers and a mobile companion; local embeddings stay deferred until the triggers in docs/semantic-sear…; Release evidence: CI must be green on 334bb70 or later; the release matrix is docs/release-matrix.md.
-- Avoid: Do not claim a runtime plugin SDK, a live Gemini/Aider/Cursor check, a Freebuff Cloud export, or that the 4k context budget includes decisions.
+- **5 Dec 2026 22:34** — Finished the December 2026 board pass: both Inbox cards (BoardHydra card link, shared team memory) and all four Backlog cards (local embeddings decision, retention/prune, Unix installers, mobile view) are shipped; the Freebuff Cloud export and Cursor cards were removed, and Cursor support is gone from the code and docs. The board is 35 shipped and 1 blocked.
+- Next: Validate the Gemini and Aider readers when a real store exists, then close the final Blocked card.; Confirm GitHub Actions is green on fd78af7 or later, including the Unix archive package job.; Keep the committed memory synced after any later change; the index is current as of this handoff.
+- Avoid: Do not claim Cursor support, a live Gemini/Aider validation, or a Freebuff Cloud export; no real Gemini/Aider store was available on this machine.; Do not describe the BoardHydra card link as sync or import card text; it is a validated read-only https link.; Do not claim the mobile view has a sync protocol or LAN access; /mobile is read-only and loopback-only.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
