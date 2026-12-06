@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
 	"lore/internal/bank"
+	"lore/internal/state"
 )
 
 // Conflict is one preserved managed block waiting for review. Text is the block
@@ -50,6 +52,43 @@ func Conflicts(root string) ([]Conflict, error) {
 	return conflicts, nil
 }
 
+// ConflictPrompt is the ready-to-send instruction for the agent the user was
+// working with. It names the preserved copy, points at the live file when the
+// state still records it, and includes the whole preserved block.
+type ConflictPrompt struct {
+	Name   string `json:"name"`
+	Target string `json:"target,omitempty"`
+	Prompt string `json:"prompt"`
+}
+
+// PromptForConflict builds an agent prompt for one preserved block. Generating
+// it changes nothing; the user still reviews the result and dismisses the copy.
+func PromptForConflict(root, name string) (ConflictPrompt, error) {
+	if _, err := conflictPath(root, name); err != nil {
+		return ConflictPrompt{}, err
+	}
+	conflicts, err := Conflicts(root)
+	if err != nil {
+		return ConflictPrompt{}, err
+	}
+	for _, conflict := range conflicts {
+		if conflict.Name != name {
+			continue
+		}
+		resolved, err := bank.Resolve(root)
+		if err != nil {
+			return ConflictPrompt{}, err
+		}
+		target := conflictTarget(resolved, name)
+		return ConflictPrompt{
+			Name:   name,
+			Target: target,
+			Prompt: buildConflictPrompt(resolved, conflict, target),
+		}, nil
+	}
+	return ConflictPrompt{}, fmt.Errorf("no preserved block named %s", name)
+}
+
 // DismissConflict deletes one preserved block after the user has reviewed it.
 // Only a plain file name inside .lore/conflicts is accepted, so a command or a
 // dashboard request cannot reach another file.
@@ -82,6 +121,95 @@ func DismissAllConflicts(root string) (int, error) {
 		removed++
 	}
 	return removed, nil
+}
+
+var conflictTimestamp = regexp.MustCompile(`^(.*)\.\d{8}-\d{6}(?:\.\d+)?\.md$`)
+
+// conflictTarget recovers the managed file a copy came from. The state's
+// conflict sentence is authoritative; older instruction-target copies have no
+// sentence, so a timestamped bank file name is the only safe hint.
+func conflictTarget(root, name string) string {
+	if st, err := state.Load(root); err == nil {
+		messages := append(append([]string{}, st.Diagnostics.Conflicts...), st.Diagnostics.Issues...)
+		for _, message := range messages {
+			if !strings.HasSuffix(message, name) {
+				continue
+			}
+			if index := strings.Index(message, " was edited outside Lore"); index > 0 {
+				target := strings.TrimSpace(message[:index])
+				if safeConflictTarget(target) {
+					return target
+				}
+			}
+		}
+	}
+	if match := conflictTimestamp.FindStringSubmatch(name); match != nil {
+		base := match[1]
+		// A flattened legacy target (_ for a path separator) is not a real
+		// path, so only an unambiguous bank file name is used as a hint.
+		if safeConflictTarget(base) && !strings.Contains(base, "_") {
+			return base
+		}
+	}
+	return ""
+}
+
+func safeConflictTarget(target string) bool {
+	if target == "" || filepath.IsAbs(target) || strings.ContainsRune(target, 0) {
+		return false
+	}
+	clean := filepath.ToSlash(filepath.Clean(target))
+	return clean != ".." && !strings.HasPrefix(clean, "../")
+}
+
+func buildConflictPrompt(root string, conflict Conflict, target string) string {
+	copyRel := filepath.ToSlash(filepath.Join(".lore", "conflicts", conflict.Name))
+	var prompt strings.Builder
+	prompt.WriteString("Resolve a Lore managed-block conflict in this project.\n\n")
+	fmt.Fprintf(&prompt, "Project root: %s\n", root)
+	fmt.Fprintf(&prompt, "Preserved copy: %s\n", copyRel)
+	if target != "" {
+		fmt.Fprintf(&prompt, "Live file: %s\n", target)
+	} else {
+		prompt.WriteString("Live file: locate the managed file named by the preserved copy (run `lore status` if unsure).\n")
+	}
+	prompt.WriteString("\nLore only owns the text between `<!-- lore:start -->` and `<!-- lore:end -->`.\n")
+	prompt.WriteString("Someone edited that managed block outside Lore, so Lore saved the old text and\n")
+	prompt.WriteString("replaced it with the freshly generated block. The hand edit may contain intent\n")
+	prompt.WriteString("worth keeping, but it must not be put back inside the markers.\n\n")
+	prompt.WriteString("1. Read the preserved copy and compare it with the current managed block.\n")
+	prompt.WriteString("2. Identify what the hand edit was trying to change or record.\n")
+	prompt.WriteString("3. Keep anything useful outside the lore markers, or record it with\n")
+	prompt.WriteString("   `lore remember \"...\"` / in the notes, or change the code the block describes.\n")
+	prompt.WriteString("4. Run `lore sync` from the project root (use `.lore/bin/lore sync` if\n")
+	prompt.WriteString("   `lore` is not on PATH) and confirm no new conflict appears.\n")
+	fmt.Fprintf(&prompt, "5. Remove the reviewed copy with `lore conflicts --dismiss %q` (or the\n", conflict.Name)
+	prompt.WriteString("   same command through `.lore/bin/lore`), then report what you moved and why.\n")
+	prompt.WriteString("   Do not use `--dismiss-all`.\n\n")
+	prompt.WriteString("Preserved block:\n")
+	fence := markdownFence(conflict.Text)
+	fmt.Fprintf(&prompt, "%smarkdown\n%s\n%s\n", fence, strings.TrimRight(conflict.Text, "\n"), fence)
+	return prompt.String()
+}
+
+// markdownFence returns a backtick fence longer than any run in the block, so a
+// preserved example cannot terminate the prompt's code block early.
+func markdownFence(text string) string {
+	longest, run := 0, 0
+	for _, r := range text {
+		if r == '`' {
+			run++
+			if run > longest {
+				longest = run
+			}
+			continue
+		}
+		run = 0
+	}
+	if longest < 3 {
+		return "```"
+	}
+	return strings.Repeat("`", longest+1)
 }
 
 func conflictPath(root, name string) (string, error) {

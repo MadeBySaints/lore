@@ -5,7 +5,56 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"lore/internal/state"
+	"lore/internal/transcripts"
 )
+
+func TestPromptForConflictNamesTheCopyAndLiveFile(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".lore", "conflicts")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	name := "wiki.md.20260101-120000.md"
+	text := "# old note\n\n```go\nfmt.Println(\"kept\")\n```\n"
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	message := "wiki.md was edited outside Lore; the previous block was saved to .lore/conflicts/" + name
+	st := &state.State{
+		Version:     state.Version,
+		Diagnostics: transcripts.Diagnostics{Conflicts: []string{message}},
+	}
+	if err := st.Save(root); err != nil {
+		t.Fatal(err)
+	}
+
+	resolution, err := PromptForConflict(root, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolution.Target != "wiki.md" {
+		t.Fatalf("target = %q", resolution.Target)
+	}
+	for _, want := range []string{
+		root,
+		".lore/conflicts/" + name,
+		"Live file: wiki.md",
+		"outside the lore markers",
+		"lore conflicts --dismiss",
+		"# old note",
+		"````markdown",
+	} {
+		if !strings.Contains(resolution.Prompt, want) {
+			t.Fatalf("prompt is missing %q:\n%s", want, resolution.Prompt)
+		}
+	}
+
+	if _, err := PromptForConflict(root, "../wiki.md"); err == nil {
+		t.Fatal("PromptForConflict accepted a path outside .lore/conflicts")
+	}
+}
 
 func TestConflictsListAndDismiss(t *testing.T) {
 	root := t.TempDir()

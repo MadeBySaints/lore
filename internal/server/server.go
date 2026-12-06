@@ -695,9 +695,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleConflicts lists the preserved managed blocks and dismisses one after the
-// user has reviewed it. Dismissing deletes the copy in .lore/conflicts; nothing
-// in the memory bank changes.
+// handleConflicts lists the preserved managed blocks, builds an agent prompt
+// for one, and dismisses one after the user has reviewed it. Generating a
+// prompt changes nothing; dismissing deletes the copy in .lore/conflicts.
 func (s *Server) handleConflicts(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	root := s.root
@@ -708,6 +708,15 @@ func (s *Server) handleConflicts(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
+		if name := r.URL.Query().Get("prompt"); name != "" {
+			resolution, err := engine.PromptForConflict(root, name)
+			if err != nil {
+				writeJSONError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			writeJSON(w, resolution)
+			return
+		}
 		conflicts, err := engine.Conflicts(root)
 		if err != nil {
 			writeJSONError(w, http.StatusInternalServerError, err.Error())

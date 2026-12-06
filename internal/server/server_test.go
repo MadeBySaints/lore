@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -308,7 +309,7 @@ func TestDashboardReviewsPreservedBlocks(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	name := "wiki.md.2026-12-01.md"
+	name := "wiki.md.20261201-120000.md"
 	if err := os.WriteFile(filepath.Join(dir, name), []byte("# preserved block\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -323,8 +324,16 @@ func TestDashboardReviewsPreservedBlocks(t *testing.T) {
 		t.Fatalf("conflict entry = %v", entry)
 	}
 
-	if rejected := postJSON(t, server.URL+"/api/conflicts", map[string]any{"name": "../wiki.md.2026-12-01.md"}); rejected["error"] == nil {
+	if rejected := postJSON(t, server.URL+"/api/conflicts", map[string]any{"name": "../wiki.md.20261201-120000.md"}); rejected["error"] == nil {
 		t.Fatalf("a path outside .lore/conflicts was accepted: %v", rejected)
+	}
+
+	prompt := getJSON(t, server.URL+"/api/conflicts?prompt="+url.QueryEscape(name))
+	if prompt["target"] != "wiki.md" || !strings.Contains(prompt["prompt"].(string), "preserved block") {
+		t.Fatalf("prompt = %v", prompt)
+	}
+	if rejected := getJSON(t, server.URL+"/api/conflicts?prompt="+url.QueryEscape("../wiki.md")); rejected["error"] == nil {
+		t.Fatalf("a path outside .lore/conflicts produced a prompt: %v", rejected)
 	}
 	dismissed := postJSON(t, server.URL+"/api/conflicts", map[string]any{"name": name})
 	if dismissed["ok"] != true {
