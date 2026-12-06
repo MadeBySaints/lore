@@ -92,6 +92,9 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 	} else {
 		check("instruction targets", "warn", "missing: "+strings.Join(missing, ", ")+"; run `lore doctor --fix`")
 	}
+	if harness.HasLegacyInstructionTarget(root) {
+		check("legacy Cursor target", "warn", ".cursor/rules/lore.mdc still carries Lore's old block; run `lore doctor --fix` to remove it")
+	}
 
 	for _, name := range bank.Files {
 		raw, err := os.ReadFile(filepath.Join(root, name))

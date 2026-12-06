@@ -9,6 +9,7 @@ import (
 
 	"lore/internal/archive"
 	"lore/internal/bank"
+	"lore/internal/brief"
 	"lore/internal/state"
 	"lore/internal/transcripts"
 )
@@ -103,6 +104,13 @@ func TestRetentionShortensTheJournalAndThenPruneArchivesOldDigests(t *testing.T)
 	}
 	if _, err := os.Stat(state.Path(root) + ".pre-prune"); err != nil {
 		t.Fatalf("no pre-prune state backup: %v", err)
+	}
+	found := brief.SearchArchive(archivePath, "old session b", 8)
+	if !strings.Contains(found, "old session b") || strings.Contains(found, "old session a") {
+		t.Fatalf("archive search = %q", found)
+	}
+	if got := brief.SearchArchive(archivePath, "nothing-like-this", 8); !strings.Contains(got, "No archived session digests") {
+		t.Fatalf("empty archive search = %q", got)
 	}
 }
 

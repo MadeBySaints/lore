@@ -204,9 +204,23 @@ const legacyCursorRel = ".cursor/rules/lore.mdc"
 
 const legacyCursorHead = "---\ndescription: Lore project memory\nalwaysApply: true\n---\n"
 
-// RemoveLegacyInstructionTargets deletes Lore's old Cursor block. A block that
-// was edited is copied to .lore/conflicts first, like any other managed block.
-// It returns the targets it removed from the project.
+// HasLegacyInstructionTarget reports whether a project still carries the old
+// Cursor instruction file with a Lore-managed block. It lets doctor warn before
+// --fix removes it.
+func HasLegacyInstructionTarget(root string) bool {
+	path := filepath.Join(root, filepath.FromSlash(legacyCursorRel))
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	block, ok := bank.ExtractBlock(string(raw))
+	return ok && bank.GeneratedBlock(block)
+}
+
+// RemoveLegacyInstructionTargets deletes Lore's old Cursor block. A block whose
+// recorded hash is missing or different is copied to .lore/conflicts first,
+// because without a hash Lore cannot prove the text is its own. It returns the
+// targets it removed from the project.
 func RemoveLegacyInstructionTargets(root string) ([]string, error) {
 	path := filepath.Join(root, filepath.FromSlash(legacyCursorRel))
 	raw, err := os.ReadFile(path)
@@ -223,7 +237,7 @@ func RemoveLegacyInstructionTargets(root string) ([]string, error) {
 	}
 	hashes := instructionBlockHashes(root)
 	expected := hashes[legacyCursorRel]
-	if expected != "" && bank.Hash(block) != expected {
+	if expected == "" || bank.Hash(block) != expected {
 		if err := preserveBlock(root, legacyCursorRel, block); err != nil {
 			return nil, err
 		}

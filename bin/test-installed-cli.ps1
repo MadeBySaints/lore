@@ -202,13 +202,23 @@ try {
     throw "Unexpected version output: $version (expected Lore $expectedVersion)"
   }
 
-  Step 'lore init and the four instruction targets'
+  Step 'lore init, three instruction targets and legacy Cursor cleanup'
+  $legacyPath = Join-Path $project '.cursor/rules/lore.mdc'
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $legacyPath) | Out-Null
+  Set-Content -LiteralPath $legacyPath -Value "---`ndescription: Lore project memory`nalwaysApply: true`n---`n<!-- lore:start -->`nCUSTOM LEGACY RULE THAT MUST SURVIVE`n<!-- lore:end -->"
   $init = Invoke-Lore @('init', '--project', $project)
   Write-Host ($init -split "`n" | Select-Object -First 6 | Out-String).Trim()
   foreach ($target in @('CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md')) {
     if (!(Test-Path -LiteralPath (Join-Path $project $target) -PathType Leaf)) {
       throw "Missing instruction target: $target"
     }
+  }
+  if (Test-Path -LiteralPath $legacyPath) {
+    throw 'The legacy Cursor rule was not removed'
+  }
+  $legacyConflicts = @(Get-ChildItem -LiteralPath (Join-Path $project '.lore/conflicts') -Filter '.cursor_rules_lore.mdc.*.md' -ErrorAction SilentlyContinue)
+  if ($legacyConflicts.Count -ne 1 -or !(Select-String -LiteralPath $legacyConflicts[0].FullName -Pattern 'CUSTOM LEGACY RULE THAT MUST SURVIVE' -Quiet)) {
+    throw 'The legacy Cursor block was not preserved in a conflict copy'
   }
 
   Step 'Claude hooks and both MCP registrations'

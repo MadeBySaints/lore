@@ -28,7 +28,7 @@ display-only project name. The payload is:
 | Field | Contents |
 | --- | --- |
 | `notes` | The note text and its original timestamp. |
-| `handoffs` | Summary, source, author, next steps, approaches to avoid and open questions, with original timestamps. |
+| `handoffs` | Summary, source, author, next steps, approaches to avoid, open questions and an optional board card URL, with original timestamps. |
 | `sessions` | Session digests: source, ID, times, title, asked prompts, what was done, changed/read files and counts, model, execution hint, commit hash/subject and record count. |
 
 A digest with no prompt, result or file is treated as empty by Lore and omitted;

@@ -40,6 +40,10 @@ while [ $# -gt 0 ]; do
 done
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+version=dev
+if [ -f "$here/VERSION" ]; then
+  version=$(cat "$here/VERSION")
+fi
 for file in lore lore-desktop; do
   if [ ! -f "$here/$file" ]; then
     echo "missing $file next to install.sh; unpack the whole archive" >&2
@@ -71,8 +75,8 @@ if [ "$launcher" -eq 1 ]; then
   <key>CFBundleName</key><string>Lore</string>
   <key>CFBundleDisplayName</key><string>Lore</string>
   <key>CFBundleIdentifier</key><string>com.madebysaints.lore</string>
-  <key>CFBundleVersion</key><string>@VERSION@</string>
-  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>lore-desktop</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>

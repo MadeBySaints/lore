@@ -101,6 +101,9 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 		t.Fatal("note did not reach wiki.md")
 	}
 
+	if code := postCode(t, server.URL+"/api/handoff", map[string]string{"summary": "bad card", "card": "http://example.com"}); code != http.StatusBadRequest {
+		t.Fatalf("invalid card got %d", code)
+	}
 	handoff := postJSON(t, server.URL+"/api/handoff", map[string]string{
 		"summary": "The dashboard can record a handoff",
 		"next":    "Run the release gate",
@@ -460,6 +463,23 @@ func TestHandoffAPIReportsInvalidAndFailedWrites(t *testing.T) {
 	dashboard.Handler().ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("cross-origin handoff got %d", recorder.Code)
+	}
+}
+
+func TestMobileOmitsAnUnsetLastSync(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	dashboard.root = root
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+	payload := getJSON(t, server.URL+"/api/mobile")
+	if _, ok := payload["lastSync"]; ok {
+		t.Fatalf("an unsynced project reported lastSync: %v", payload["lastSync"])
 	}
 }
 

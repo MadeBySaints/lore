@@ -12,11 +12,12 @@ and how to recover without deleting a note or a handoff.
 | --- | --- | --- |
 | `AGENTS.md`, `wiki.md`, `index.md` | The shared memory bank. Only text between the lore markers is generated. | Yes, with the project. |
 | `.lore/state.json` | Versioned state: session digests, notes, handoffs, forget tombstones, transcript stamps, diagnostics and managed-block hashes. | Yes, if you want a complete local restore. |
-| `.lore/journal.md` | The full digest journal behind search and `wiki.md` headlines. It is derived from state and rewritten on sync. | Optional; it can be rebuilt from state. |
+| `.lore/journal.md` | The rendered digest journal behind `wiki.md` headlines, capped by the retention policy. It is derived from state and rewritten on sync; search reads state, not this view. | Optional; it can be rebuilt from state. |
 | `.lore/sync.lock` | The one-writer lock shared by the watcher, hooks, MCP and dashboard. It is transient. | No. |
 | `.lore/conflicts/` | Copies of managed blocks that a person edited outside Lore, kept before the next sync replaces them. | Yes; these are user text. |
 | `.lore/state.json.bak` | The original file saved once when Lore migrates an older state schema. | Yes, until the migration is accepted. |
 | `.lore/state.json.pre-import` | The state from before the most recent import that changed the project. | Optional; useful for rollback. |
+| `.lore/state.json.pre-prune` | The state from before the most recent prune, including notes and stamps the archive does not carry. | Optional; useful for rollback. |
 | `.lore/instruction-blocks.json` | Hashes of the managed blocks in the other agent instruction files. | Optional; rebuilt by `lore init` or `lore doctor --fix`. |
 | `.lore/bin/lore`, `.lore/bin/lore.cmd` | Project-local launcher used by the committed prompt. | It names the current executable; rerun `lore init` after moving a project. |
 
@@ -28,7 +29,7 @@ changing anything.
 
 ## Schema migration and the backup
 
-`state.json` carries a schema version (currently **2**). The lifecycle is:
+`state.json` carries a schema version (currently **3**). Schema 2 added handoffs, forget tombstones and managed-block hashes; schema 3 adds the optional journal retention policy. The lifecycle is:
 
 1. **Missing state** is normal. Lore creates an empty state and the bank on the
    next sync.

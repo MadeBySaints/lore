@@ -211,7 +211,6 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (D
 	if docs.Journal, err = execute("journal", journalData{
 		Name:    bank.Name(root),
 		Digests: digests,
-		Count:   st.SessionCount(),
 		Footer:  footer,
 	}); err != nil {
 		return Docs{}, err
@@ -275,7 +274,6 @@ type indexData struct {
 type journalData struct {
 	Name    string
 	Digests string
-	Count   int
 	Footer  string
 }
 

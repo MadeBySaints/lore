@@ -154,8 +154,9 @@ The same MCP server is registered for Claude Code. `lore_context` accepts
 then recent outcomes and the code map. `lore_search` ranks session digests,
 notes and memory lines, supports `source:`, `file:` and `after:`, and falls back
 to journal lines for projects whose state predates digests. `lore_handoff`
-records a standalone summary/next/avoid/open briefing; forgetting a session
-leaves a tombstone so a later transcript change cannot resurrect it.
+records a standalone summary/next/avoid/open briefing and an optional https board
+card link; forgetting a session leaves a tombstone so a later transcript change
+cannot resurrect it.
 
 ### Dashboard
 
@@ -166,8 +167,8 @@ switch does not stop the other watchers, and the portfolio view shows every
 attached project's freshness, counts, latest handoff and preserved conflicts.
 The project header's health chip opens the actionable checks: missing memory
 files, preserved conflicts, a stale sync or handoff, unreadable stores and
-Cloud-only chats. The handoff form captures the summary, next step and avoid
-note without opening a terminal. It is three embedded files under
+Cloud-only chats. The handoff form captures the summary, next step, avoid note
+and optional board card without opening a terminal. It is five embedded files under
 `internal/server/web`: markup, the stylesheet and the script. Keep the styling
 as it is unless the task asks for a visual change; the layout is deliberate.
 Cross-origin writes are refused. The page opens in an Edge app window; `--tray`

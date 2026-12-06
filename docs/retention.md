@@ -59,10 +59,23 @@ the archive path.
 - It does not remove transcript stamps. An unchanged transcript is therefore not
   read again; if the transcript later changes, the provider can produce a fresh
   digest for that session. The archive is the durable copy of what was pruned.
-- It does not make the archive searchable in the project. Import it into a
-  scratch project with `lore import` when you need to search it.
+- It does not put the archive back into project search. Search it directly with
+  `lore search "terms" --archive FILE`, or merge it into a project with
+  `lore import`; the archive is not indexed in the background.
 - It does not run automatically. Nothing in the watcher prunes or expires a
   digest.
+
+## Search or restore the archive
+
+```sh
+lore search "terms" --archive ~/lore-archive-2025.json
+lore search "source:codex lock" --archive ~/lore-archive-2025.json --limit 3
+```
+
+Archive search is read-only and ranks only the archived session digests; it
+supports the same `source:`, `file:` and `after:` filters as project search. It
+does not need a project and never writes to the archive. `--json` returns the
+archive path, query and rendered text.
 
 ## Restore
 

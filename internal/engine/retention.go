@@ -22,7 +22,7 @@ type PruneResult struct {
 	Remaining int       `json:"remaining"`
 	Archive   string    `json:"archive,omitempty"`
 	DryRun    bool      `json:"dryRun,omitempty"`
-	Result    Result    `json:"result"`
+	Result    *Result   `json:"result,omitempty"`
 }
 
 // ReadRetention returns the journal policy without changing anything.
@@ -155,7 +155,7 @@ func Prune(root string, before time.Time, archivePath string, dryRun bool, now t
 	if err != nil {
 		return result, err
 	}
-	result.Result = synced
+	result.Result = &synced
 	result.Remaining = synced.Sessions
 	return result, nil
 }

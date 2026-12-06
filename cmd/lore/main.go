@@ -113,6 +113,7 @@ Usage:
   lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
   lore context [--recent] [--query Q]   print the prioritized memory
   lore search "terms" [--limit N] [--all]  rank matches; --all searches attached projects
+  lore search "terms" --archive FILE       search a pruned memory archive
   lore projects [--json] [--prune]     list attached projects; --prune forgets missing folders
   lore recap [--days N] [--json]       summarize the last N days from stored memory
   lore doctor [--fix]                   check (and repair) the integrations
@@ -455,7 +456,11 @@ func printRetention(retention state.Retention) {
 	}
 	parts := make([]string, 0, 2)
 	if retention.JournalSessions > 0 {
-		parts = append(parts, fmt.Sprintf("newest %d sessions", retention.JournalSessions))
+		label := "sessions"
+		if retention.JournalSessions == 1 {
+			label = "session"
+		}
+		parts = append(parts, fmt.Sprintf("newest %d %s", retention.JournalSessions, label))
 	} else {
 		parts = append(parts, "all sessions")
 	}
@@ -487,7 +492,9 @@ func cmdPrune(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
-	warnWebhook(result.Result)
+	if result.Result != nil {
+		warnWebhook(*result.Result)
+	}
 	if *jsonOut {
 		printJSON(result)
 		return
@@ -619,9 +626,15 @@ func cmdSearch(args []string) {
 	limit := 8
 	jsonOut := false
 	all := false
+	archivePath := ""
 	var words []string
 	for i := 0; i < len(args); i++ {
 		switch {
+		case args[i] == "--archive" && i+1 < len(args):
+			archivePath = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--archive="):
+			archivePath = strings.TrimPrefix(args[i], "--archive=")
 		case args[i] == "--project" && i+1 < len(args):
 			project = args[i+1]
 			i++
@@ -651,6 +664,18 @@ func cmdSearch(args []string) {
 	query := strings.TrimSpace(strings.Join(words, " "))
 	if query == "" {
 		fatal("give a search query")
+	}
+	if archivePath != "" && all {
+		fatal("choose either --archive or --all, not both")
+	}
+	if archivePath != "" {
+		text := brief.SearchArchive(archivePath, query, limit)
+		if jsonOut {
+			printJSON(map[string]any{"archive": archivePath, "query": query, "text": text})
+			return
+		}
+		fmt.Println(text)
+		return
 	}
 	if all {
 		hits := portfolioSearch(attachedProjects(), query, limit)
