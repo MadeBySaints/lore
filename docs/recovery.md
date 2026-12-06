@@ -86,7 +86,8 @@ Lore only owns text between the lore markers. If someone edits that block
 outside Lore, the next sync:
 
 1. copies the old block to `.lore/conflicts/<file>.<timestamp>.md`;
-2. records an issue in state and in `lore status`/the dashboard;
+2. records a preserved-block warning in state and shows it in `lore status`,
+   `lore_context mode=recent` and the dashboard health chip;
 3. replaces the block with the newly rendered one.
 
 Nothing is silently discarded. To resolve a conflict, read the copy and move

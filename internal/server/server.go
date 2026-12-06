@@ -359,7 +359,7 @@ func (s *Server) snapshot() statusPayload {
 			// not synced: the memory is unreadable and every write will fail.
 			p.Health = healthPayload{Level: "bad", Summary: "Memory cannot be read", Details: []string{inspectErr.Error()}}
 		} else {
-			p.Health = healthOf(status, portfolio.ConflictCount(root), p.LastError, time.Now())
+			p.Health = healthOf(status, status.ConflictCount, p.LastError, time.Now())
 		}
 	}
 	p.Portfolio = make([]projectStatus, 0, len(p.Projects))

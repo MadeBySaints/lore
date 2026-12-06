@@ -148,21 +148,24 @@ type InstallResult struct {
 
 // Status describes a project's memory bank for the UI and `lore status`.
 type Status struct {
-	Root      string                 `json:"root"`
-	Name      string                 `json:"name"`
-	Agents    bool                   `json:"agents"`
-	Wiki      bool                   `json:"wiki"`
-	Index     bool                   `json:"index"`
-	Sessions  int                    `json:"sessions"`
-	Notes     int                    `json:"notes"`
-	LastSync  time.Time              `json:"lastSync"`
-	Claude    bool                   `json:"claude"`
-	ClaudeMCP bool                   `json:"claudeMCP"`
-	Freebuff  bool                   `json:"freebuff"`
-	CloudOnly int                    `json:"cloudOnly,omitempty"`
-	Issues    []string               `json:"issues,omitempty"`
-	Conflicts []string               `json:"conflicts,omitempty"`
-	Coverage  []transcripts.Coverage `json:"coverage,omitempty"`
+	Root      string    `json:"root"`
+	Name      string    `json:"name"`
+	Agents    bool      `json:"agents"`
+	Wiki      bool      `json:"wiki"`
+	Index     bool      `json:"index"`
+	Sessions  int       `json:"sessions"`
+	Notes     int       `json:"notes"`
+	LastSync  time.Time `json:"lastSync"`
+	Claude    bool      `json:"claude"`
+	ClaudeMCP bool      `json:"claudeMCP"`
+	Freebuff  bool      `json:"freebuff"`
+	CloudOnly int       `json:"cloudOnly,omitempty"`
+	Issues    []string  `json:"issues,omitempty"`
+	Conflicts []string  `json:"conflicts,omitempty"`
+	// ConflictCount counts preserved block files on disk, including ones from
+	// earlier syncs whose detail strings are no longer in diagnostics.
+	ConflictCount int                    `json:"conflictCount,omitempty"`
+	Coverage      []transcripts.Coverage `json:"coverage,omitempty"`
 	// Handoff is the newest agent-authored briefing, when there is one.
 	Handoff   string    `json:"handoff,omitempty"`
 	HandoffAt time.Time `json:"handoffAt,omitempty"`
@@ -629,6 +632,9 @@ func Inspect(root string) (Status, error) {
 	status.CloudOnly = st.Diagnostics.CloudOnly
 	status.Issues = st.Diagnostics.Issues
 	status.Conflicts = st.Diagnostics.Conflicts
+	if matches, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(matches) > 0 {
+		status.ConflictCount = len(matches)
+	}
 	status.Coverage = st.Diagnostics.Coverage
 	if h := st.LatestHandoff(); h != nil {
 		status.Handoff = h.Summary

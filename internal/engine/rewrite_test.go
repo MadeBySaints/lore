@@ -359,6 +359,13 @@ func TestSyncPreservesAnEditedManagedBlock(t *testing.T) {
 	if strings.Contains(read(t, path), "## Notes I edited by hand") {
 		t.Fatal("the hand edit was not replaced by the generated block")
 	}
+	status, err := Inspect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.ConflictCount != 1 {
+		t.Fatalf("status conflict count = %d, want 1", status.ConflictCount)
+	}
 }
 
 func TestDoctorMarkerCheckIgnoresProseMentions(t *testing.T) {

@@ -703,6 +703,12 @@ func cmdStatus(args []string) {
 	if status.CloudOnly > 0 {
 		fmt.Printf("Cloud only: %d chat(s) with no local transcript\n", status.CloudOnly)
 	}
+	if status.ConflictCount > 0 {
+		fmt.Printf("Preserved:  %d block(s) in .lore/conflicts need review\n", status.ConflictCount)
+	}
+	for _, conflict := range status.Conflicts {
+		fmt.Printf("            %s\n", conflict)
+	}
 	for _, issue := range status.Issues {
 		fmt.Printf("Unreadable: %s\n", issue)
 	}

@@ -14,7 +14,7 @@ Full session digests live in `.lore/journal.md`. `.lore/` is gitignored, so the 
 
 ## Design
 
-Lore is one Go binary with no runtime dependencies, no account and no network call.
+Lore is one Go binary with no runtime dependencies and no account. Normal reading, searching and syncing are local; the only outbound HTTP is the opt-in webhook, which defaults to loopback.
 
 - **One executable.** The CLI, the Claude Code hook, the MCP stdio server, the watcher and the dashboard are the same file, so a hook can invoke an absolute path that is guaranteed to exist.
 - **One renderer.** Every generated document is assembled in `internal/render`: `templates/*.tmpl` hold its structure and prose, small Go helpers format the lists and digests, and the exact bytes are locked by golden tests in `internal/render/testdata`.
@@ -57,7 +57,7 @@ From the dashboard:
 
 It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. Every attached project gets its own 30-second watcher, so switching the active project does not stop the others. The **Projects** view shows each project's freshness, note and session counts, latest handoff and preserved conflicts; the project view shows the three files, lets you add a note or handoff, and syncs on demand. A health chip under the project name opens a short list of anything that needs attention: missing memory files, preserved conflicts, a stale sync or handoff, unreadable stores and Cloud-only chats.
 
-Add `--tray` to keep Lore running from the notification area after the window is closed; the desktop shortcut the installer creates does this. The watcher keeps syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and double-click it to show the dashboard. Running `lore desktop` again without `--project` while the dashboard is up focuses that window instead of starting a second server. If a dashboard was started without `--tray`, a shortcut that asks for the tray focuses it but cannot add an icon to that running process; close it and open the shortcut again to get the tray icon.
+On Windows, add `--tray` to keep Lore running from the notification area after the window is closed; the desktop shortcut the installer creates does this. The watcher keeps syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and double-click it to show the dashboard. macOS and Linux have no notification-area icon: `--tray` keeps the server in the foreground until Ctrl+C, as noted in [`docs/release-matrix.md`](docs/release-matrix.md). Running `lore desktop` again without `--project` while the dashboard is up focuses that window instead of starting a second server. If a dashboard was started without `--tray`, a shortcut that asks for the tray focuses it but cannot add an icon to that running process; close it and open the shortcut again to get the tray icon.
 
 From a terminal:
 

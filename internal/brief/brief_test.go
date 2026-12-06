@@ -118,6 +118,21 @@ func TestContextStartsWithTheHandoffAndStaysInsideTheBudget(t *testing.T) {
 	}
 }
 
+func TestRecentReportsPreservedBlocks(t *testing.T) {
+	root := fixture(t)
+	conflicts := filepath.Join(root, ".lore", "conflicts")
+	if err := os.MkdirAll(conflicts, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conflicts, "wiki.md.20261206-120000.md"), []byte("old block\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := Recent(root)
+	if !strings.Contains(out, "1 preserved block(s) in .lore/conflicts need review") {
+		t.Fatalf("Recent hid the preserved block:\n%s", out)
+	}
+}
+
 func TestRecentHonorsItsByteBudget(t *testing.T) {
 	root := fixture(t)
 	out := Recent(root, 1000)

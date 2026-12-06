@@ -127,9 +127,21 @@ func Recent(root string, maxBytes ...int) string {
 		b.WriteString("\n" + block + "\n")
 	}
 	b.WriteString(recentSessions(st, 3))
+	if matches, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(matches) > 0 {
+		fmt.Fprintf(&b, "\n%d preserved block(s) in .lore/conflicts need review.\n", len(matches))
+	}
+	if len(st.Diagnostics.Conflicts) > 0 {
+		b.WriteString("\nPreserved blocks to review:\n")
+		for _, conflict := range st.Diagnostics.Conflicts {
+			b.WriteString("- " + conflict + "\n")
+		}
+	}
 	if len(st.Diagnostics.Issues) > 0 {
 		b.WriteString("\nCould not read:\n")
 		for _, issue := range st.Diagnostics.Issues {
+			if strings.Contains(issue, "was edited outside Lore") {
+				continue
+			}
 			b.WriteString("- " + issue + "\n")
 		}
 	}
