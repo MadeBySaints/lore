@@ -4,6 +4,7 @@ package server
 import (
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -187,6 +188,14 @@ type projectStatus struct {
 	LastError string `json:"lastError,omitempty"`
 }
 
+// healthPayload is the small project-health indicator under the dashboard
+// heading. Details are human sentences, not a score the user has to decode.
+type healthPayload struct {
+	Level   string   `json:"level"`
+	Summary string   `json:"summary"`
+	Details []string `json:"details,omitempty"`
+}
+
 type statusPayload struct {
 	Project       string           `json:"project"`
 	Attached      bool             `json:"attached"`
@@ -197,6 +206,60 @@ type statusPayload struct {
 	Result        engine.Result    `json:"result"`
 	Projects      []config.Project `json:"projects"`
 	Portfolio     []projectStatus  `json:"portfolio"`
+	Health        healthPayload    `json:"health"`
+}
+
+// healthOf checks the things a person can act on: unreadable stores, a failed
+// sync, missing memory files, preserved conflicts, a stale sync and a stale
+// handoff. It never turns a warning into a failure.
+func healthOf(status engine.Status, conflicts int, lastError string, now time.Time) healthPayload {
+	var bad, warn []string
+	if lastError != "" {
+		bad = append(bad, "Sync failed: "+lastError)
+	}
+	for _, issue := range status.Issues {
+		bad = append(bad, "Could not read: "+issue)
+	}
+	var missing []string
+	for _, file := range []struct {
+		name    string
+		present bool
+	}{{"AGENTS.md", status.Agents}, {"wiki.md", status.Wiki}, {"index.md", status.Index}} {
+		if !file.present {
+			missing = append(missing, file.name)
+		}
+	}
+	if len(missing) > 0 {
+		warn = append(warn, "Missing memory file(s): "+strings.Join(missing, ", ")+". The next sync recreates them.")
+	}
+	if conflicts > 0 {
+		warn = append(warn, fmt.Sprintf("%d preserved block(s) in .lore/conflicts need review.", conflicts))
+	}
+	if status.LastSync.IsZero() {
+		warn = append(warn, "The project has not synced yet.")
+	} else if age := now.Sub(status.LastSync); age > 48*time.Hour {
+		warn = append(warn, fmt.Sprintf("Last sync was %d days ago.", int(age.Hours()/24)))
+	}
+	if !status.HandoffAt.IsZero() {
+		if age := now.Sub(status.HandoffAt); age > 14*24*time.Hour {
+			warn = append(warn, fmt.Sprintf("Latest handoff is %d days old.", int(age.Hours()/24)))
+		}
+	}
+	if status.CloudOnly > 0 {
+		warn = append(warn, fmt.Sprintf("%d Cloud chat(s) have no local transcript.", status.CloudOnly))
+	}
+	health := healthPayload{Level: "ok", Summary: "Memory is current"}
+	switch {
+	case len(bad) > 0:
+		health.Level = "bad"
+		health.Details = append(append(health.Details, bad...), warn...)
+		health.Summary = fmt.Sprintf("%d issue(s) need attention", len(bad))
+	case len(warn) > 0:
+		health.Level = "warn"
+		health.Details = warn
+		health.Summary = fmt.Sprintf("%d check(s) need attention", len(warn))
+	}
+	return health
 }
 
 func (s *Server) snapshot() statusPayload {
@@ -224,6 +287,7 @@ func (s *Server) snapshot() statusPayload {
 		if status, err := engine.Inspect(root); err == nil {
 			p.Status = status
 		}
+		p.Health = healthOf(p.Status, portfolio.ConflictCount(root), p.LastError, time.Now())
 	}
 	p.Portfolio = make([]projectStatus, 0, len(p.Projects))
 	for _, project := range p.Projects {
