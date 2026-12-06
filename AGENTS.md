@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **6 Dec 2026 07:28** — Updated this machine's installed Lore to state schema 3 and added bin/deploy-local.ps1, which builds both binaries and the per-user installer, installs in place, and refuses a build whose release string or state schema does not match the source. Refreshed build/lore.exe, which still reproduced the schema-2 error, and made the installer version come from internal/version/version.go.
+- **6 Dec 2026 09:55** — Kept the installed app in step with the source: bin/deploy-local.ps1 builds, installs, verifies version and state schema, preserves the dashboard's active project, and refreshes build/lore.exe. It also fixed the schema-1 upgrade refusal that stopped Quartet Office from syncing: an index block written before the managed signature is recognized again, and the refusal names the file.
 - Next: Validate the Gemini and Aider readers when a real store exists, then close the final Blocked board card.
-- Avoid: Do not run a source build for daily use: the shim, hooks and MCP servers run the installed binary at %LOCALAPPDATA%\Programs\LoreGo\lore.exe, so run bin/deploy-local.ps1 after changing cmd/, internal/, bin/ or pkgbuild/.; Do not add a second copy of the release string; the installer version comes from internal/version/version.go.
+- Avoid: Do not run a source build for daily use: the shim, hooks and MCP servers run the installed binary at %LOCALAPPDATA%\Programs\LoreGo\lore.exe, so run bin/deploy-local.ps1 after changing cmd/, internal/, bin/ or pkgbuild/.; Do not treat the index-block fix as Quartet-specific; any project with a pre-signature index block and no recorded hash needed it.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 

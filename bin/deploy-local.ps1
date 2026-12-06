@@ -52,6 +52,21 @@ function Get-InstalledLoreProcesses {
   })
 }
 
+# A restart should reopen the dashboard on the project the user had selected,
+# not on the first attached project. The tray app forwards these arguments.
+function Get-DashboardProject {
+  for ($port = 7317; $port -lt 7337; $port++) {
+    try {
+      $status = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/status" -TimeoutSec 1
+      if ($null -ne $status.PSObject.Properties['watchingCount']) {
+        if ($status.project) { return [string]$status.project }
+        return ''
+      }
+    } catch { }
+  }
+  return ''
+}
+
 # Native commands must not have their stderr merged into the pipeline here:
 # Windows PowerShell turns that into a terminating error under 'Stop', which
 # would hide doctor's own message. Redirect stderr to a file and return both.
@@ -132,6 +147,7 @@ if ($alreadyInstalled) {
   if ($running.Count -gt 0) { Write-Host '   The running app is left alone.' }
 } else {
   if ($running.Count -gt 0) {
+    $dashboardProject = Get-DashboardProject
     Write-Host "== Stopping $($running.Count) running Lore process(es)"
     foreach ($process in $running) {
       try { $null = $process.CloseMainWindow() } catch { }
@@ -211,6 +227,10 @@ if ($running.Count -gt 0 -and !$alreadyInstalled) {
     Write-Host '   Lore was running and stays stopped (-NoRestart).'
   } else {
     Write-Host '== Reopening Lore'
-    Start-Process -FilePath $launcher -WorkingDirectory $install
+    if ($dashboardProject -ne '' -and (Test-Path -LiteralPath $dashboardProject -PathType Container)) {
+      Start-Process -FilePath $launcher -WorkingDirectory $install -ArgumentList "--project `"$dashboardProject`""
+    } else {
+      Start-Process -FilePath $launcher -WorkingDirectory $install
+    }
   }
 }
