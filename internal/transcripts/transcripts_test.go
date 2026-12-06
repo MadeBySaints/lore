@@ -582,6 +582,28 @@ func TestAddCoverageKeepsACensusPerSource(t *testing.T) {
 	}
 }
 
+func TestSourcesHaveUniqueLowercaseNames(t *testing.T) {
+	seen := map[string]bool{}
+	for _, src := range allSources {
+		name := src.Name()
+		if name == "" {
+			t.Fatalf("%T has no source name", src)
+		}
+		if name != strings.ToLower(name) {
+			t.Fatalf("source name %q is not lowercase", name)
+		}
+		if seen[name] {
+			t.Fatalf("duplicate source name %q", name)
+		}
+		seen[name] = true
+	}
+	for _, want := range []string{"claude-code", "codex", "freebuff", "freebuff-desktop", "aider", "gemini"} {
+		if !seen[want] {
+			t.Fatalf("source %q is not registered; status order would change", want)
+		}
+	}
+}
+
 func coverageFor(diag Diagnostics, source string) *Coverage {
 	for i := range diag.Coverage {
 		if diag.Coverage[i].Source == source {
