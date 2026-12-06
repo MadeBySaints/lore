@@ -340,6 +340,7 @@ func cmdHandoff(args []string) {
 	summary := fs.String("summary", "", "what was done")
 	author := fs.String("author", "", "agent or person name")
 	source := fs.String("source", "", "provider, such as codex")
+	card := fs.String("card", "", "read-only https link to the board card this work advances")
 	var next, avoid, open multiFlag
 	fs.Var(&next, "next", "next step (repeatable)")
 	fs.Var(&avoid, "avoid", "approach to avoid (repeatable)")
@@ -361,6 +362,7 @@ func cmdHandoff(args []string) {
 		Open:    open,
 		Author:  *author,
 		Source:  *source,
+		Card:    *card,
 	}, time.Now())
 	if err != nil {
 		fatal("%v", err)

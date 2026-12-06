@@ -557,6 +557,7 @@ func (s *Server) handleHandoff(w http.ResponseWriter, r *http.Request) {
 		Summary string `json:"summary"`
 		Next    string `json:"next"`
 		Avoid   string `json:"avoid"`
+		Card    string `json:"card"`
 	}
 	if err := decode(r, &body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -577,6 +578,7 @@ func (s *Server) handleHandoff(w http.ResponseWriter, r *http.Request) {
 		Summary: body.Summary,
 		Next:    splitLines(body.Next),
 		Avoid:   splitLines(body.Avoid),
+		Card:    body.Card,
 		Source:  "dashboard",
 	}, time.Now())
 	if err != nil {

@@ -105,6 +105,7 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 		"summary": "The dashboard can record a handoff",
 		"next":    "Run the release gate",
 		"avoid":   "Do not restyle the dashboard",
+		"card":    "https://boardhydra.com/app/board?card=abc",
 	})
 	if handoff["ok"] != true {
 		t.Fatalf("handoff failed: %v", handoff)
@@ -117,8 +118,11 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	if latest, _ := statusBody["handoff"].(string); latest != "The dashboard can record a handoff" {
 		t.Fatalf("handoff did not reach status: %v", status)
 	}
+	if card, _ := statusBody["handoffCard"].(string); card != "https://boardhydra.com/app/board?card=abc" {
+		t.Fatalf("card link did not reach status: %v", status)
+	}
 	file = getJSON(t, server.URL+"/api/file?name=wiki.md")
-	if text, _ := file["text"].(string); !strings.Contains(text, "Run the release gate") || !strings.Contains(text, "Do not restyle the dashboard") {
+	if text, _ := file["text"].(string); !strings.Contains(text, "Run the release gate") || !strings.Contains(text, "Do not restyle the dashboard") || !strings.Contains(text, "Card: <https://boardhydra.com/app/board?card=abc>") {
 		t.Fatal("handoff did not reach wiki.md")
 	}
 

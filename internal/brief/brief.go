@@ -485,7 +485,7 @@ func writeHandoffHits(b *strings.Builder, st *state.State, q query, limit int) {
 		if q.file != "" || (!q.after.IsZero() && h.At.Before(q.after)) {
 			continue
 		}
-		parts := []string{h.Summary}
+		parts := []string{h.Summary, h.Card}
 		parts = append(parts, h.Next...)
 		parts = append(parts, h.Avoid...)
 		parts = append(parts, h.Open...)
