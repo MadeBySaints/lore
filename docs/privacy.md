@@ -57,6 +57,16 @@ added later, it must satisfy the same rules:
 - no embeddings, snippets or paths leaving the machine,
 - lexical search remains available and is the fallback when the index is absent.
 
+## Webhooks are opt-in and loopback by default
+
+No webhook is sent unless `LORE_WEBHOOK_URL` is set. A non-loopback URL is
+refused unless `LORE_WEBHOOK_ALLOW_REMOTE=1`, because posting memory events off
+the machine is a different privacy decision than a local board listening. The
+payload carries the event name, the project's base name, counts, timestamps and
+the rendered note or handoff text; it never carries a transcript, a full project
+path or a provider path. A receiver should still verify `LORE_WEBHOOK_TOKEN`
+before trusting a request.
+
 ## Ownership and multi-user use
 
 Lore assumes one operating-system user owns the files. Project isolation is

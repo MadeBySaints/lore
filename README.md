@@ -121,6 +121,36 @@ answered three real resume questions. [`docs/semantic-search.md`](docs/semantic-
 records the local embedding evaluation: keyword search stays, because embeddings
 tied BM25 and add a model download and daemon.
 
+## Webhooks
+
+Set `LORE_WEBHOOK_URL` to have Lore POST a small JSON event after a sync that
+changed memory, a note, a handoff or a forget. The endpoint must be loopback; a
+remote URL is refused unless `LORE_WEBHOOK_ALLOW_REMOTE=1` is set deliberately.
+`LORE_WEBHOOK_TOKEN`, when set, is sent as a bearer token.
+
+```sh
+LORE_WEBHOOK_URL=http://127.0.0.1:8787/lore
+LORE_WEBHOOK_TOKEN=local-secret
+lore sync
+```
+
+```json
+{
+  "event": "note",
+  "project": "Lore",
+  "at": "2026-12-06T12:00:00Z",
+  "notes": 11,
+  "text": "The board links the current card."
+}
+```
+
+Events are `sync` (created, updated, sessions, notes), `note` (text), `handoff`
+(text, next, avoid) and `forget` (removed). The body never contains a transcript,
+a full project path or a provider path; the project is only its base name. Delivery
+is one attempt with a two-second timeout. A failed delivery prints a warning and
+appears as `webhookError` in JSON, but never fails the memory write. A receiver
+that is down costs at most the timeout, and the watcher continues.
+
 ## Recovery
 
 [`docs/recovery.md`](docs/recovery.md) is the operator guide to the local state:

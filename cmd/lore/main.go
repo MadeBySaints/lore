@@ -138,6 +138,12 @@ func fatal(format string, args ...any) {
 	os.Exit(1)
 }
 
+func warnWebhook(result engine.Result) {
+	if result.WebhookError != "" {
+		fmt.Fprintln(os.Stderr, "lore: webhook warning:", result.WebhookError)
+	}
+}
+
 func printJSON(value any) {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
@@ -216,6 +222,7 @@ func cmdSync(args []string) {
 		}
 		return
 	}
+	warnWebhook(result)
 	if *quiet {
 		return
 	}
@@ -302,6 +309,7 @@ func cmdRemember(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
+	warnWebhook(result)
 	if jsonOut {
 		printJSON(map[string]any{"ok": added, "duplicate": !added, "result": result})
 		return
@@ -352,6 +360,7 @@ func cmdHandoff(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
+	warnWebhook(result)
 	if *jsonOut {
 		printJSON(map[string]any{"ok": true, "result": result})
 		return
@@ -372,6 +381,7 @@ func cmdForget(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
+	warnWebhook(result)
 	if *jsonOut {
 		printJSON(map[string]any{"ok": true, "removed": removed, "result": result})
 		return
