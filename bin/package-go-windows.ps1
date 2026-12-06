@@ -60,6 +60,8 @@ try {
     Pop-Location
   }
 
+  Set-Content -LiteralPath (Join-Path $release 'VERSION') -Value $version -Encoding Ascii
+
   & $iscc "/DAppVersion=$version" (Join-Path $root 'pkgbuild/windows-go.iss')
   if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
 } finally {

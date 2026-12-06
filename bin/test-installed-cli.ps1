@@ -80,7 +80,7 @@ function Build-Release {
   }
 }
 
-function Build-TestInstaller {
+function Build-TestInstaller([string]$Version) {
   $release = $releaseDir
   foreach ($name in @('lore.exe', 'lore-desktop.exe')) {
     if (!(Test-Path -LiteralPath (Join-Path $release $name) -PathType Leaf)) {
@@ -112,7 +112,7 @@ function Build-TestInstaller {
   if ($spec -match '(?m)^\[Icons\]') { throw '[Icons] section survived the test rewrite' }
   if ($spec -match '(?m)^\[Run\]') { throw '[Run] section survived the test rewrite' }
   Set-Content -LiteralPath $testSpec -Value $spec -Encoding Ascii
-  $compilerOutput = & $iscc $testSpec 2>&1
+  $compilerOutput = & $iscc "/DAppVersion=$Version" $testSpec 2>&1
   if ($LASTEXITCODE -ne 0) {
     throw "ISCC exited $LASTEXITCODE`n$(($compilerOutput | Out-String).Trim())"
   }
@@ -158,10 +158,16 @@ try {
   $env:LORE_FREEBUFF_DESKTOP_DIR = Join-Path $temp 'stores/freebuff-desktop'
   $env:LORE_GEMINI_DIR = Join-Path $temp 'stores/gemini'
 
+  $versionSource = Get-Content -LiteralPath (Join-Path $root 'internal/version/version.go') -Raw
+  if ($versionSource -notmatch 'Version\s*=\s*"([^"]+)"') {
+    throw 'Cannot read the version from internal/version/version.go'
+  }
+  $expectedVersion = $Matches[1]
+
   Step 'Building release binaries from HEAD'
   Build-Release
   Step 'Building an isolated test installer'
-  $Installer = Build-TestInstaller
+  $Installer = Build-TestInstaller $expectedVersion
   Write-Host "   $Installer"
 
   Step 'Installing into a temporary folder'
@@ -192,11 +198,6 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
 
   Step 'Installed binary version'
-  $versionSource = Get-Content -LiteralPath (Join-Path $root 'internal/version/version.go') -Raw
-  if ($versionSource -notmatch 'Version\s*=\s*"([^"]+)"') {
-    throw 'Cannot read the version from internal/version/version.go'
-  }
-  $expectedVersion = $Matches[1]
   $version = Invoke-Lore @('version')
   if ($version -ne "Lore $expectedVersion") {
     throw "Unexpected version output: $version (expected Lore $expectedVersion)"
