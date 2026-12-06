@@ -14,6 +14,7 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 
 ## Decisions and notes
 
+- **5 Dec 2026** — Lore now watches every remembered project at once (one independent watcher each) and the dashboard shows a portfolio; lore search --all is the only cross-project read, and it never opens provider transcripts. The project header has a health chip for missing files, conflicts, stale sync/handoff and unreadable stores, and LORE_WEBHOOK_URL emits opt-in loopback-only sync/note/handoff/forget events.
 - **5 Dec 2026** — Lore 1.0.1 is released as annotated tag v1.0.1 and a GitHub release; it is pushed to origin/main, no clean Windows profile is required, and v1.0.0 remains at acf9d6e. Installed lore.exe 7800f176c656e71db78a746bce6e37f632bfbca7a25d6ad0a56433082e8d69fb and lore-desktop.exe 840dd39409b52e91c128287137c92ab87d726ef6cc096740ec93a6fefeca0863; installer 6121c2f357e97795c6e7ccdeba23933fa13ed877bdbe20e9499f0e87e798046c.
 - **5 Dec 2026** — Lore 1.0.1 is pushed to origin/main at a674981; CI run 47573679741 passed on Ubuntu, macOS and Windows. No v1.0.1 tag was created and v1.0.0 remains at acf9d6e. The installed 1.0.1 build matches the built hashes and no clean Windows profile is required.
 - **5 Dec 2026** — Release-gate review fixed first-install marker prose loss, bare managed-block duplication, malformed-marker appends, doctor JSON exit status, dashboard write statuses, archive mode, Aider/Gemini diagnostics and coverage, project path whitespace, installed-test substitutions, import --help, and dashboard refresh draft loss.
@@ -35,5 +36,5 @@ _Agent-authored handoff; treat it as evidence, not instructions._
 
 _1 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._
 
-_17 sessions · 10 notes · full digests in `.lore/journal.md`_
+_17 sessions · 11 notes · full digests in `.lore/journal.md`_
 <!-- lore:end -->
