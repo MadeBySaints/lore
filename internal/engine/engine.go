@@ -15,6 +15,7 @@ import (
 	"lore/internal/bank"
 	"lore/internal/fsutil"
 	"lore/internal/harness"
+	"lore/internal/notify"
 	"lore/internal/proc"
 	"lore/internal/project"
 	"lore/internal/render"
@@ -41,6 +42,9 @@ type Result struct {
 	Coverage []transcripts.Coverage `json:"coverage,omitempty"`
 	// Skipped is set when another Lore process held the write lock.
 	Skipped bool `json:"skipped,omitempty"`
+	// WebhookError reports a failed optional delivery. The memory write is
+	// still successful; callers print this instead of failing the command.
+	WebhookError string `json:"webhookError,omitempty"`
 }
 
 // ExportResult is a portable memory snapshot. The archive bytes are omitted
@@ -122,7 +126,7 @@ func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
 	if err := st.Save(resolved); err != nil {
 		return ImportResult{}, err
 	}
-	synced, err := syncProject(resolved, now, false)
+	synced, err := syncProject(resolved, now, false, true)
 	if err != nil {
 		return result, err
 	}
@@ -166,10 +170,13 @@ type Status struct {
 // process writes a project at a time; a second one returns Skipped rather than
 // racing the watcher, a hook or the MCP server.
 func Sync(root string, now time.Time) (Result, error) {
-	return syncProject(root, now, true)
+	return syncProject(root, now, true, true)
 }
 
-func syncProject(root string, now time.Time, useLock bool) (Result, error) {
+// syncProject refreshes the bank. notifySync is false for commands that emit a
+// more specific note, handoff or forget event after the refresh, so one action
+// does not produce two webhooks.
+func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, error) {
 	resolved, err := bank.Resolve(root)
 	if err != nil {
 		return Result{}, err
@@ -267,7 +274,27 @@ func syncProject(root string, now time.Time, useLock bool) (Result, error) {
 	result.CloudOnly = st.Diagnostics.CloudOnly
 	result.Issues = st.Diagnostics.Issues
 	result.Coverage = st.Diagnostics.Coverage
+	if notifySync && (len(result.Created) > 0 || len(result.Updated) > 0 || len(sessions) > 0) {
+		emit(root, &result, notify.Event{
+			Event:    "sync",
+			Sessions: result.Sessions,
+			Notes:    result.Notes,
+			Created:  result.Created,
+			Updated:  result.Updated,
+		})
+	}
 	return result, nil
+}
+
+// emit sends an optional event without turning a receiver failure into a failed
+// memory write. The first error is kept because it is the actionable one.
+func emit(root string, result *Result, event notify.Event) {
+	if result.WebhookError != "" {
+		return
+	}
+	if err := notify.Send(root, event); err != nil {
+		result.WebhookError = err.Error()
+	}
 }
 
 // annotateCommits links recent sessions to the commit that landed their work.
@@ -481,7 +508,14 @@ func Remember(root, text string, now time.Time) (Result, bool, error) {
 			return Result{}, false, err
 		}
 	}
-	result, err := syncProject(root, now, false)
+	result, err := syncProject(root, now, false, false)
+	if err == nil && added {
+		text := ""
+		if len(st.Notes) > 0 {
+			text = st.Notes[len(st.Notes)-1].Text
+		}
+		emit(root, &result, notify.Event{Event: "note", Notes: result.Notes, Text: text})
+	}
 	return result, added, err
 }
 
@@ -505,13 +539,18 @@ func Handoff(root string, h state.Handoff, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	h = state.CleanHandoff(h)
 	if !st.AddHandoff(h, now) {
 		return Result{}, fmt.Errorf("handoff needs a summary")
 	}
 	if err := st.Save(root); err != nil {
 		return Result{}, err
 	}
-	return syncProject(root, now, false)
+	result, err := syncProject(root, now, false, false)
+	if err == nil {
+		emit(root, &result, notify.Event{Event: "handoff", Text: h.Summary, Next: h.Next, Avoid: h.Avoid})
+	}
+	return result, err
 }
 
 // Forget removes a note or tombstones a session, then refreshes the memory
@@ -552,7 +591,10 @@ func Forget(root, source, id, note string, now time.Time) (Result, int, error) {
 	if err := st.Save(root); err != nil {
 		return Result{}, 0, err
 	}
-	result, err := syncProject(root, now, false)
+	result, err := syncProject(root, now, false, false)
+	if err == nil && removed > 0 {
+		emit(root, &result, notify.Event{Event: "forget", Sessions: result.Sessions, Notes: result.Notes, Removed: removed})
+	}
 	return result, removed, err
 }
 
