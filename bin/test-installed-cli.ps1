@@ -205,7 +205,7 @@ try {
   Step 'lore init, three instruction targets and legacy Cursor cleanup'
   $legacyPath = Join-Path $project '.cursor/rules/lore.mdc'
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $legacyPath) | Out-Null
-  Set-Content -LiteralPath $legacyPath -Value "---`ndescription: Lore project memory`nalwaysApply: true`n---`n<!-- lore:start -->`nCUSTOM LEGACY RULE THAT MUST SURVIVE`n<!-- lore:end -->"
+  Set-Content -LiteralPath $legacyPath -Encoding Ascii -Value "---`ndescription: Lore project memory`nalwaysApply: true`n---`n<!-- lore:start -->`n<!-- lore:managed -->`nCUSTOM LEGACY RULE THAT MUST SURVIVE`n<!-- lore:end -->"
   $init = Invoke-Lore @('init', '--project', $project)
   Write-Host ($init -split "`n" | Select-Object -First 6 | Out-String).Trim()
   foreach ($target in @('CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md')) {
@@ -220,6 +220,9 @@ try {
   if ($legacyConflicts.Count -ne 1 -or !(Select-String -LiteralPath $legacyConflicts[0].FullName -Pattern 'CUSTOM LEGACY RULE THAT MUST SURVIVE' -Quiet)) {
     throw 'The legacy Cursor block was not preserved in a conflict copy'
   }
+  # The preservation above is the assertion. Remove the test-only conflict so
+  # the later doctor check still proves a clean install.
+  Remove-Item -LiteralPath (Join-Path $project '.lore/conflicts') -Recurse -Force
 
   Step 'Claude hooks and both MCP registrations'
   $hooksPath = Join-Path $project '.claude/settings.local.json'

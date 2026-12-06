@@ -65,9 +65,10 @@ below are now on `main`.
 - `node --check internal/server/web/app.js`: passes.
 - `git diff --check`: passes.
 - `internal/fsutil` covers `WritePrivate` content and its owner-only Unix mode.
-- `bin/test-installed-cli.ps1`: PASS on the final source, including the
-  isolated installer, instruction targets, Claude hooks, both MCP
-  registrations, status, doctor, handoff, search, JSON, archive
+- `bin/test-installed-cli.ps1`: PASS on the current post-Cursor-cleanup source
+  (re-run 6 December 2026), including the isolated installer, three instruction
+  targets, a hand-edited legacy Cursor block preserved and removed, Claude
+  hooks, both MCP registrations, status, doctor, handoff, search, JSON, archive
   notes/handoffs/session, a clean second sync, uninstall cleanup and memory
   preservation.
 - Installed clean temporary project: `lore init`, `lore sync`, `lore doctor` all

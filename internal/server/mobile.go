@@ -3,6 +3,8 @@ package server
 import (
 	"io/fs"
 	"net/http"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"lore/internal/state"
@@ -45,14 +47,17 @@ func (s *Server) handleMobilePage(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleMobile returns the latest handoff and health only. No note text, no
-// journal line, no provider store and no project path is exposed.
+// journal line, no transcript content and no project path is exposed.
 func (s *Server) handleMobile(w http.ResponseWriter, r *http.Request) {
 	snap := s.snapshot()
+	s.mu.Lock()
+	root := s.root
+	s.mu.Unlock()
 	payload := mobilePayload{
 		Name:     snap.Status.Name,
 		Attached: snap.Attached,
 		Version:  version.Version,
-		Health:   snap.Health,
+		Health:   mobileHealth(snap.Health, root),
 		Sessions: snap.Status.Sessions,
 		Notes:    snap.Status.Notes,
 	}
@@ -63,9 +68,6 @@ func (s *Server) handleMobile(w http.ResponseWriter, r *http.Request) {
 		last := snap.Status.LastSync
 		payload.LastSync = &last
 	}
-	s.mu.Lock()
-	root := s.root
-	s.mu.Unlock()
 	if root != "" {
 		if st, err := state.Load(root); err == nil {
 			if h := st.LatestHandoff(); h != nil {
@@ -81,4 +83,21 @@ func (s *Server) handleMobile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, payload)
+}
+
+// mobileHealth removes the project root from the health details. A store inside
+// the project (Aider's history, for example) would otherwise put an absolute
+// path into the mobile payload, which promises not to expose one.
+func mobileHealth(health healthPayload, root string) healthPayload {
+	out := health
+	out.Details = append([]string(nil), health.Details...)
+	if root == "" {
+		return out
+	}
+	for i, detail := range out.Details {
+		detail = strings.ReplaceAll(detail, root, "<project>")
+		detail = strings.ReplaceAll(detail, filepath.ToSlash(root), "<project>")
+		out.Details[i] = detail
+	}
+	return out
 }

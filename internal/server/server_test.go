@@ -466,6 +466,22 @@ func TestHandoffAPIReportsInvalidAndFailedWrites(t *testing.T) {
 	}
 }
 
+func TestMobileHealthHidesTheProjectRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "demo")
+	health := healthPayload{
+		Level:   "warn",
+		Summary: "one issue",
+		Details: []string{"Could not read: " + filepath.Join(root, ".aider.chat.history.md")},
+	}
+	got := mobileHealth(health, root)
+	if strings.Contains(got.Details[0], root) || !strings.Contains(got.Details[0], "<project>") {
+		t.Fatalf("mobile health detail = %q", got.Details[0])
+	}
+	if health.Details[0] == got.Details[0] {
+		t.Fatal("mobileHealth mutated the caller's health details")
+	}
+}
+
 func TestMobileOmitsAnUnsetLastSync(t *testing.T) {
 	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
 	root := t.TempDir()

@@ -62,12 +62,7 @@ func (c Counts) Skipped() int {
 // New builds a redacted archive from a loaded state. The project is only a
 // display name; no absolute path is written.
 func New(project string, st *state.State, now time.Time) Archive {
-	out := Archive{
-		Format:     Format,
-		Version:    Version,
-		ExportedAt: now,
-		Project:    cleanProject(project),
-	}
+	out := newArchive(project, now)
 	if st == nil {
 		return out
 	}
@@ -81,12 +76,7 @@ func New(project string, st *state.State, now time.Time) Archive {
 			out.Handoffs = append(out.Handoffs, clean)
 		}
 	}
-	for _, session := range st.Sessions {
-		if session.Empty() || st.ForgotSession(session.Source, session.ID) {
-			continue
-		}
-		out.Sessions = append(out.Sessions, transcripts.CleanSession(session))
-	}
+	appendSessions(&out, st.Sessions, st.ForgotSession)
 	return out
 }
 
@@ -94,19 +84,30 @@ func New(project string, st *state.State, now time.Time) Archive {
 // It is used by a deliberate prune, which exports the records it is about to
 // remove from state first.
 func NewSessions(project string, sessions []transcripts.Session, now time.Time) Archive {
-	out := Archive{
+	out := newArchive(project, now)
+	appendSessions(&out, sessions, nil)
+	return out
+}
+
+func newArchive(project string, now time.Time) Archive {
+	return Archive{
 		Format:     Format,
 		Version:    Version,
 		ExportedAt: now,
 		Project:    cleanProject(project),
 	}
+}
+
+// appendSessions redacts and adds non-empty digests. forgotten is optional;
+// New uses it to leave a tombstoned session out, while a deliberate prune
+// passes nil because it selected the sessions already.
+func appendSessions(out *Archive, sessions []transcripts.Session, forgotten func(source, id string) bool) {
 	for _, session := range sessions {
-		if session.Empty() {
+		if session.Empty() || (forgotten != nil && forgotten(session.Source, session.ID)) {
 			continue
 		}
 		out.Sessions = append(out.Sessions, transcripts.CleanSession(session))
 	}
-	return out
 }
 
 // Encode serializes an archive with a trailing newline.

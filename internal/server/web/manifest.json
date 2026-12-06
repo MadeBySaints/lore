@@ -1,9 +1,0 @@
-{
-  "name": "Lore",
-  "short_name": "Lore",
-  "start_url": "/mobile",
-  "display": "standalone",
-  "background_color": "#0d0d10",
-  "theme_color": "#0d0d10",
-  "icons": []
-}
