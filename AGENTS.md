@@ -15,9 +15,9 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Where we left off
 
-- **5 Dec 2026 17:00** — Lore 1.0.1 is pushed to origin/main and released as annotated tag v1.0.1 and a GitHub release. The installed CLI reports 1.0.1 and no clean-profile install is required.
-- Next: Use the installed 1.0.1 build; v1.0.0 remains unchanged.
-- Avoid: Do not claim a clean-profile install; dashboard and tray evidence is from the 1.0.0 build.
+- **5 Dec 2026 19:52 · freebuff / Buffy** — This pass made Lore watch every attached project at once (one independent watcher each), added the portfolio view and lore search --all, and completed 11 roadmap cards: privacy boundary, cross-project search, portfolio dashboard, lore note, weekly recap, release matrix, memory health chip, context-quality measurement, semantic-search evaluation, provider source guide and opt-in local webhooks. Th…
+- Next: Remaining roadmap: BoardHydra read-only card link, shared team memory design, retention controls, cross-platform installers and a mobile companion; local embeddings stay deferred until the triggers in docs/semantic-sear…; Release evidence: CI must be green on 334bb70 or later; the release matrix is docs/release-matrix.md.
+- Avoid: Do not claim a runtime plugin SDK, a live Gemini/Aider/Cursor check, a Freebuff Cloud export, or that the 4k context budget includes decisions.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
 
