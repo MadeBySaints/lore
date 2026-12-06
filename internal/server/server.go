@@ -84,9 +84,69 @@ func (s *Server) Attach(path string) (engine.InstallResult, error) {
 	s.results[root] = result.Result
 	delete(s.errors, root)
 	s.cfg.Remember(root, bank.Name(root))
-	_ = s.cfg.Save()
+	saveErr := s.cfg.Save()
 	s.mu.Unlock()
+	if saveErr != nil {
+		return result, fmt.Errorf("project is watching but could not be remembered: %w", saveErr)
+	}
 	return result, nil
+}
+
+// Activate makes a folder active. A project the dashboard already knows is
+// selected without reinstalling its integrations; only a new folder is
+// attached. This keeps a sidebar click from rewriting an index or hook file.
+func (s *Server) Activate(path string) error {
+	root, err := bank.Resolve(path)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	projects := append([]config.Project{}, s.cfg.Projects...)
+	_, watching := s.watchers[root]
+	s.mu.Unlock()
+	if watching {
+		return s.Select(root)
+	}
+	for _, project := range projects {
+		if resolved, err := bank.Resolve(project.Path); err == nil && resolved == root {
+			return s.Select(root)
+		}
+	}
+	_, err = s.Attach(root)
+	return err
+}
+
+// Select makes an initialized project active and starts its watcher if one is
+// not running. It installs nothing and writes no project file.
+func (s *Server) Select(path string) error {
+	root, err := bank.Resolve(path)
+	if err != nil {
+		return err
+	}
+	if !portfolio.Initialized(root) {
+		return fmt.Errorf("%s has no memory yet; run lore init", root)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.watchers == nil {
+		s.watchers = map[string]chan struct{}{}
+		s.results = map[string]engine.Result{}
+		s.errors = map[string]string{}
+	}
+	if _, running := s.watchers[root]; !running {
+		stop := make(chan struct{})
+		s.watchers[root] = stop
+		go s.watch(root, stop)
+	}
+	s.root = root
+	s.lastErr = ""
+	delete(s.errors, root)
+	if result, ok := s.results[root]; ok {
+		s.last = result
+	} else {
+		s.last = engine.Result{Root: root}
+	}
+	return nil
 }
 
 // Resume starts a watcher for every remembered project that still has memory.
@@ -218,6 +278,11 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 		bad = append(bad, "Sync failed: "+lastError)
 	}
 	for _, issue := range status.Issues {
+		// Older state recorded preserved blocks in Issues. The conflict count
+		// below already names them, and a conflict is not an unreadable store.
+		if strings.Contains(issue, "was edited outside Lore") {
+			continue
+		}
 		bad = append(bad, "Could not read: "+issue)
 	}
 	var missing []string
@@ -232,7 +297,10 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 	if len(missing) > 0 {
 		warn = append(warn, "Missing memory file(s): "+strings.Join(missing, ", ")+". The next sync recreates them.")
 	}
-	if conflicts > 0 {
+	for _, conflict := range status.Conflicts {
+		warn = append(warn, "Preserved block: "+conflict)
+	}
+	if conflicts > len(status.Conflicts) {
 		warn = append(warn, fmt.Sprintf("%d preserved block(s) in .lore/conflicts need review.", conflicts))
 	}
 	if status.LastSync.IsZero() {
@@ -284,10 +352,15 @@ func (s *Server) snapshot() statusPayload {
 	root := s.root
 	s.mu.Unlock()
 	if root != "" {
-		if status, err := engine.Inspect(root); err == nil {
-			p.Status = status
+		status, inspectErr := engine.Inspect(root)
+		p.Status = status
+		if inspectErr != nil {
+			// A corrupt state file must not look like a project that merely has
+			// not synced: the memory is unreadable and every write will fail.
+			p.Health = healthPayload{Level: "bad", Summary: "Memory cannot be read", Details: []string{inspectErr.Error()}}
+		} else {
+			p.Health = healthOf(status, portfolio.ConflictCount(root), p.LastError, time.Now())
 		}
-		p.Health = healthOf(p.Status, portfolio.ConflictCount(root), p.LastError, time.Now())
 	}
 	p.Portfolio = make([]projectStatus, 0, len(p.Projects))
 	for _, project := range p.Projects {
@@ -392,12 +465,11 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	result, err := s.Attach(body.Path)
-	if err != nil {
+	if err := s.Activate(body.Path); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true, "result": result, "status": s.snapshot()})
+	writeJSON(w, map[string]any{"ok": true, "status": s.snapshot()})
 }
 
 func (s *Server) handleDetach(w http.ResponseWriter, r *http.Request) {

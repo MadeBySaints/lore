@@ -21,21 +21,24 @@ in the text. The questions are about the real project, not a synthetic fixture:
 
 1. **What shipped, and what must not be claimed?** The handoff should say 1.0.1
    is released and that a clean-profile install must not be claimed.
-2. **How do concurrent writers avoid losing notes?** `wiki.md` and `AGENTS.md`
-   should both mention `.lore/sync.lock`.
+2. **How do concurrent writers avoid losing notes?** `wiki.md` should mention
+   `.lore/sync.lock`. The prompt names `AGENTS.md`, but `context` does not include
+   that file's body, so the check is on the wiki decision.
 3. **Where does the dashboard live and how is it embedded?** The code map should
    name `internal/server` and the embedded `web` files.
 
 ## Measured on 6 Dec 2026 (Lore 1.0.1 tree)
 
-| Budget | Output bytes | Sections kept | Q1 release | Q2 sync lock | Q3 dashboard |
+| Budget | Output bytes | Sections kept (bytes) | Q1 release | Q2 sync lock | Q3 dashboard |
 | --- | --- | --- | --- | --- | --- |
-| 4,000 | 4,001 | handoff 449, wiki.md 2,530, recent 124 | yes | yes | no |
-| 12,000 | 11,880 | handoff 449, wiki.md 4,376, recent 1,823, index.md 4,315 | yes | yes | yes |
-| 24,000 | 12,392 | handoff 449, wiki.md 4,376, recent 1,823, index.md 4,827 | yes | yes | yes |
+| 4,000 | 3,952 | prompt 832, handoff 451, wiki.md 2,622 | yes | yes | no |
+| 12,000 | 11,930 | prompt 832, handoff 451, wiki.md 4,798, recent 1,825, index.md 3,945 | yes | yes | yes |
+| 24,000 | 12,936 | prompt 832, handoff 451, wiki.md 4,798, recent 1,825, index.md 4,951 | yes | yes | yes |
 
 The 24k run is smaller than its ceiling because this project's whole rendered
-context is about 12.4 KB. An empty tail is expected, not a truncation bug.
+context is about 12.9 KB. An empty tail is expected, not a truncation bug. The
+prompt section is included in every budget and names the memory files; it is not
+their contents.
 
 ## What the numbers mean
 

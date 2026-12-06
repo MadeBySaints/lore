@@ -83,6 +83,28 @@ func TestPortfolioSearchSkipsUninitializedProject(t *testing.T) {
 	}
 }
 
+func TestPortfolioSearchReportsCorruptState(t *testing.T) {
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	root := portfolioTestProject(t, "broken", "a searchable marker")
+	if err := os.WriteFile(filepath.Join(root, ".lore", "state.json"), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hits := portfolioSearch([]config.Project{{Name: "Broken", Path: root}}, "searchable", 5)
+	if len(hits) != 1 {
+		t.Fatalf("hits = %+v", hits)
+	}
+	if hits[0].Error == "" || !strings.Contains(hits[0].Error, "state") {
+		t.Fatalf("corrupt project was not reported: %+v", hits[0])
+	}
+	if hits[0].Text != "" {
+		t.Fatalf("corrupt project produced text: %q", hits[0].Text)
+	}
+}
+
 func TestProjectEntryReportsFreshnessAndConflicts(t *testing.T) {
 	t.Setenv("LORE_NO_SPAWN", "1")
 	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
