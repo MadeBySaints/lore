@@ -45,6 +45,8 @@ go build -o build\lore.exe .\cmd\lore
 
 `bin/package-go-windows.ps1` needs Go 1.23 or newer and Inno Setup 6; if `rsrc` is on `PATH` it embeds the Lore icon, otherwise it builds without it. The setup script (`pkgbuild/windows-go.iss`) is per-user, installs to `%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and an Add/Remove Programs entry, and never touches a 0.8 `Programs\Lore` install. Uninstall from Add/Remove Programs.
 
+The supported Windows versions, the clean-profile decision and the source-only macOS/Linux builds are recorded in [`docs/release-matrix.md`](docs/release-matrix.md).
+
 ## Connect a project
 
 From the dashboard:
