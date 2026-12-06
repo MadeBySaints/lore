@@ -45,7 +45,8 @@ built with `CGO_ENABLED=0`, so it has no runtime dependency.
 an unsigned `~/Applications/Lore.app` launcher. Nothing is installed as a
 service, and no administrator rights are required. The macOS bundle is not
 notarized, so Gatekeeper may require an explicit Open the first time; the Linux
-archives are not distribution packages.
+archives are not distribution packages. CI smoke-runs only the Linux amd64
+archive; the macOS and arm64 builds are cross-compiled but not executed there.
 
 `go.mod` requires Go 1.23 or newer. On macOS and Linux, `lore desktop` serves the
 dashboard on loopback and opens the default browser. `--tray` has no icon there;

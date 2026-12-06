@@ -14,7 +14,7 @@ full dashboard.
 
 ## What it does not show or do
 
-- No note text, journal line, provider transcript, provider path or project path.
+- No note text, journal line, transcript content or project root.
 - No write action. It cannot add a note, save a handoff, sync, attach or detach.
 - No second listener. The page is served by the existing dashboard on
   `127.0.0.1`; it does not bind a LAN address.
@@ -37,5 +37,7 @@ loopback page is the useful part without weakening the dashboard's one boundary.
 ## Privacy
 
 The mobile endpoint is generated from the same inspection the dashboard uses. It
-deliberately returns no transcript content and no project root. See
+deliberately returns no transcript content and no project root. A health detail
+may name an unreadable store or a preserved conflict, because that is the
+information the viewer needs to fix it; it never includes transcript text. See
 [`privacy.md`](privacy.md) for the full boundary.
