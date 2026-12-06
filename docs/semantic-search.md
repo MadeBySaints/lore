@@ -65,6 +65,14 @@ a second service.
 Re-run the method above before adopting anything. Do not add an embedding
 dependency or a network call on the strength of this small sample.
 
+## Card resolution
+
+Closed 6 December 2026 without adding embeddings. The quality study this card
+asked for is complete and does not support the cost: no better top-3 accuracy,
+a 621 MB model and a daemon on a tool that is deliberately dependency-free. The
+revisit triggers above are the only reason to reopen it. Lexical search remains
+the shipped path, and no embedding dependency, index or network call was added.
+
 ## Limits
 
 This is 29 documents from one project, one embedding model, and seven
