@@ -76,9 +76,12 @@ Lore assumes one operating-system user owns the files. Project isolation is
 filesystem isolation: another OS account that can read a project folder can read
 its memory. There are no Lore accounts, roles or server-side copies.
 
-Shared team memory is out of scope until it has its own design: roles, explicit
-sharing per project, and redaction at the sharing boundary. A handoff must never
-be shared implicitly because two projects happen to be attached.
+Shared team memory has a design decision, not an implementation: the shared
+surface is the committed repository memory or an explicit archive, never
+Lore's local state or a transcript. Roles are repository permissions, and there
+is no simultaneous shared writer. See [`team-memory.md`](team-memory.md). A
+handoff must never be shared implicitly because two projects happen to be
+attached.
 
 ## Failure behavior
 
