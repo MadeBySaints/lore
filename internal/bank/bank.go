@@ -169,6 +169,36 @@ func appendBlock(text, block string) string {
 	return strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
 }
 
+// RemoveBlock deletes a managed block a target no longer uses and keeps every
+// byte outside it. It only selects a block by its recorded hash or Lore's own
+// generated signature, so marker-looking prose is never deleted. The removed
+// block is returned for a conflict copy.
+func RemoveBlock(path, expected string) (string, bool, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", false, err
+	}
+	text := string(raw)
+	block, start, end, ok := SelectBlock(text, expected)
+	if !ok {
+		return "", false, nil
+	}
+	removeEnd := end
+	if strings.HasPrefix(text[removeEnd:], "\r\n") {
+		removeEnd += 2
+	} else if strings.HasPrefix(text[removeEnd:], "\n") {
+		removeEnd++
+	}
+	next := text[:start] + text[removeEnd:]
+	if strings.TrimSpace(next) == "" {
+		next = ""
+	}
+	if next == text {
+		return "", false, nil
+	}
+	return block, true, fsutil.WriteString(path, next)
+}
+
 // ExtractBlock returns the text between the lore markers, markers included.
 func ExtractBlock(text string) (string, bool) {
 	start, end, ok := blockBounds(text)

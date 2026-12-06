@@ -144,6 +144,8 @@ type InstallResult struct {
 	FreebuffMCP bool     `json:"freebuffMCP"`
 	Gitignore   bool     `json:"gitignore"`
 	Targets     []string `json:"targets,omitempty"`
+	// Removed names legacy instruction targets cleaned up by this install.
+	Removed []string `json:"removed,omitempty"`
 }
 
 // Status describes a project's memory bank for the UI and `lore status`.
@@ -475,6 +477,10 @@ func Install(root, exe string) (InstallResult, error) {
 	if err != nil {
 		return InstallResult{}, err
 	}
+	removed, err := harness.RemoveLegacyInstructionTargets(root)
+	if err != nil {
+		return InstallResult{}, err
+	}
 	result, err := Sync(root, time.Now())
 	if err != nil {
 		return InstallResult{}, err
@@ -487,6 +493,7 @@ func Install(root, exe string) (InstallResult, error) {
 		FreebuffMCP: freebuffChanged || harness.FreebuffInstalled(root),
 		Gitignore:   gitChanged,
 		Targets:     targets,
+		Removed:     removed,
 	}, nil
 }
 

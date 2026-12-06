@@ -92,5 +92,6 @@ file Lore downloads at runtime.
 | `aider` | `<project>/.aider.chat.history.md` | the file lives in the project |
 | `gemini` | `~/.gemini/tmp/<slug>/chats/*.jsonl` | `.project_root` or `projects.json` |
 
-Cursor is not a source: its store records no trustworthy working directory, so
-Lore installs the rule file but does not read its chats.
+Cursor is not supported. Its store records no trustworthy working directory, so
+it was never a source; support and the old rule target were removed in December
+2026, and `lore init` deletes a managed block Lore previously wrote there.

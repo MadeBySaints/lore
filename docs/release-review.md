@@ -41,9 +41,10 @@ below are now on `main`.
   disabled.
 - Aider and Gemini are covered by temporary fixtures, not every real store
   variant. Gemini slash-command and subagent records remain a real-store check.
-- Freebuff Cloud has no local export path, Freebuff CLI keys its store by folder
-  name, and Cursor records no working directory. These are documented limits,
-  not silent empty stores.
+- Freebuff Cloud has no local export path and Freebuff CLI keys its store by
+  folder name. These are documented limits, not silent empty stores. Cursor was
+  never a source because its store records no working directory; support and its
+  rule target were removed in December 2026.
 - A shortcut that requests the tray cannot add an icon to a dashboard already
   running without `--tray`; README now says to close it and reopen from the
   shortcut.

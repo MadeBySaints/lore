@@ -106,9 +106,9 @@ belongs to this project.
   `~/.gemini/tmp/<slug>/chats`, filtered by `.project_root` or
   `~/.gemini/projects.json`.
 
-Cursor's desktop chat database is not read: it records no working directory, so
-project ownership would be a guess. Cursor gets `.cursor/rules/lore.mdc`
-instead.
+Cursor is not supported. Its desktop chat database records no working
+directory, so project ownership would be a guess; support and the old rule
+target were removed in December 2026.
 
 A working directory belongs to the project when it is the project folder, a
 folder below it, or a linked git worktree (`git worktree list`, fetched only
@@ -200,7 +200,7 @@ project folder name, so two projects with the same folder name share a store and
 Lore cannot tell those chats apart; verify a real store before changing that
 reader. Gemini's JSONL and legacy JSON forms are covered by fixtures, but the
 slash-command and subagent variants should be checked against a real store
-before changing that reader. Cursor's desktop transcript is deliberately not
-read (no working directory); only its rule file is installed. The installed
+before changing that reader. Cursor support was removed (its transcript has no
+working directory). The installed
 Windows app has to be rebuilt with `bin/package-go-windows.ps1` (Inno Setup 6)
 and reopened for a human check after a change that affects it.

@@ -186,6 +186,9 @@ func cmdInit(args []string) {
 	if len(result.Targets) > 0 {
 		fmt.Printf("Instruction files: %s\n", strings.Join(result.Targets, ", "))
 	}
+	if len(result.Removed) > 0 {
+		fmt.Printf("Removed legacy instruction files: %s\n", strings.Join(result.Removed, ", "))
+	}
 	if result.Skipped {
 		fmt.Println("Sync skipped: another Lore process is already writing this project.")
 	} else {

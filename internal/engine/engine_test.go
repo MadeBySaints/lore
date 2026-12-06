@@ -134,10 +134,10 @@ func TestInstallRegistersBothHarnesses(t *testing.T) {
 	if !strings.Contains(gitignore, "/.lore/") {
 		t.Fatalf(".gitignore = %q", gitignore)
 	}
-	if len(result.Targets) != 4 {
+	if len(result.Targets) != 3 {
 		t.Fatalf("instruction targets = %v", result.Targets)
 	}
-	for _, target := range []string{"CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/lore.mdc"} {
+	for _, target := range []string{"CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"} {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err != nil {
 			t.Fatalf("%s was not installed: %v", target, err)
 		}

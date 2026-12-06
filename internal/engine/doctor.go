@@ -78,10 +78,17 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		} else {
 			check("instruction target repair", "fail", err.Error())
 		}
+		if removed, err := harness.RemoveLegacyInstructionTargets(root); err == nil {
+			for _, target := range removed {
+				report.Fixed = append(report.Fixed, "removed "+target)
+			}
+		} else {
+			check("legacy target cleanup", "fail", err.Error())
+		}
 	}
 
 	if missing := harness.MissingInstructionTargets(root); len(missing) == 0 {
-		check("instruction targets", "ok", "CLAUDE.md, GEMINI.md, Copilot and Cursor blocks present")
+		check("instruction targets", "ok", "CLAUDE.md, GEMINI.md and Copilot blocks present")
 	} else {
 		check("instruction targets", "warn", "missing: "+strings.Join(missing, ", ")+"; run `lore doctor --fix`")
 	}
