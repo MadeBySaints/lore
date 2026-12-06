@@ -4,6 +4,14 @@ $release = Join-Path $root 'build/release'
 $installer = Join-Path $root 'build/installer'
 New-Item -ItemType Directory -Force $release, $installer | Out-Null
 
+# The installer's version and output name come from the one release string, so
+# a bump cannot leave package-go-windows.ps1 and the .iss disagreeing.
+$versionSource = Get-Content -LiteralPath (Join-Path $root 'internal/version/version.go') -Raw
+if ($versionSource -notmatch 'Version\s*=\s*"([^"]+)"') {
+  throw 'Cannot read the version from internal/version/version.go'
+}
+$version = $Matches[1]
+
 $go = Get-Command go -ErrorAction SilentlyContinue
 if ($go) { $go = $go.Source }
 else { $go = Join-Path $env:ProgramFiles 'Go/bin/go.exe' }
@@ -52,10 +60,10 @@ try {
     Pop-Location
   }
 
-  & $iscc (Join-Path $root 'pkgbuild/windows-go.iss')
+  & $iscc "/DAppVersion=$version" (Join-Path $root 'pkgbuild/windows-go.iss')
   if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
 } finally {
   foreach ($file in $syso) { Remove-Item $file -ErrorAction SilentlyContinue }
 }
 
-Write-Host "Built $(Join-Path $installer 'LoreGo-Setup-1.0.1.exe')"
+Write-Host "Built $(Join-Path $installer "LoreGo-Setup-$version.exe")"

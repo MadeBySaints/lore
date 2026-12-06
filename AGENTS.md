@@ -134,3 +134,17 @@ dashboard without a console and starts `lore desktop --tray`. Build and package
 with `bin/package-go-windows.ps1` (Inno Setup 6 required) and install it for
 human testing before a release. Distinguish build and unit-test results from
 live provider sign-in and installed-CLI validation.
+
+## Keeping this machine's install current
+
+The project shim, the Claude hooks, both MCP registrations and the shortcuts run
+the installed binary at `%LOCALAPPDATA%\Programs\LoreGo\lore.exe`, so a source
+change is not live on this machine until it is installed. After any change under
+`cmd/` or `internal/`, run:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File bin/deploy-local.ps1
+
+It builds both binaries and the per-user installer, stops the running app,
+installs in place, and fails unless the installed build reports the source
+version and reads this project's state at the source schema. `-NoRestart` leaves
+a stopped dashboard stopped. A handoff is not finished until this passes.
