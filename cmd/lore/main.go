@@ -66,6 +66,8 @@ func main() {
 		cmdSearch(args[1:])
 	case "projects":
 		cmdProjects(args[1:])
+	case "recap":
+		cmdRecap(args[1:])
 	case "doctor":
 		cmdDoctor(args[1:])
 	case "mcp":
@@ -105,6 +107,7 @@ Usage:
   lore context [--recent] [--query Q]   print the prioritized memory
   lore search "terms" [--limit N] [--all]  rank matches; --all searches attached projects
   lore projects [--json] [--prune]     list attached projects; --prune forgets missing folders
+  lore recap [--days N] [--json]       summarize the last N days from stored memory
   lore doctor [--fix]                   check (and repair) the integrations
   lore prompt [--project DIR]          print the session-start note
   lore hook [--project DIR]            Claude Code hook entry point
