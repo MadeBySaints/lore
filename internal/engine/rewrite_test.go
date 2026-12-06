@@ -368,6 +368,31 @@ func TestSyncPreservesAnEditedManagedBlock(t *testing.T) {
 	}
 }
 
+func TestInspectClassifiesALegacyConflictIssue(t *testing.T) {
+	root := demoProject(t)
+	if _, err := Sync(root, time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	st, err := state.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Diagnostics.Issues = append(st.Diagnostics.Issues, "wiki.md was edited outside Lore; the previous block was saved to .lore/conflicts/wiki.md.x.md")
+	if err := st.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	status, err := Inspect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(status.Issues) != 0 {
+		t.Fatalf("legacy conflict is still an unreadable issue: %+v", status.Issues)
+	}
+	if len(status.Conflicts) != 1 || !strings.Contains(status.Conflicts[0], "edited outside Lore") {
+		t.Fatalf("legacy conflict was not moved: %+v", status.Conflicts)
+	}
+}
+
 func TestDoctorMarkerCheckIgnoresProseMentions(t *testing.T) {
 	text := "<!-- lore:start -->\nmanaged\n<!-- lore:end -->\n\nThe docs quote `<!-- lore:start -->` and `<!-- lore:end -->`."
 	starts, ends, startLine, endLine := markerLines(text)

@@ -65,10 +65,10 @@ No webhook is sent unless `LORE_WEBHOOK_URL` is set. A non-loopback URL is
 refused unless `LORE_WEBHOOK_ALLOW_REMOTE=1`, because posting memory events off
 the machine is a different privacy decision than a local board listening. The
 payload carries the event name, the project's base name, counts, timestamps and
-the rendered note or handoff text; it never carries a transcript or a provider
-path, and Lore adds no full project path. Text you record is sent as written
-after secret redaction, so it can contain a path you typed. A receiver should
-still verify `LORE_WEBHOOK_TOKEN` before trusting a request.
+the rendered note or handoff text; it never carries a transcript or any path Lore
+adds (a provider transcript path or the full project path). Text you record is
+sent verbatim after secret redaction, so it can contain a path you typed. A
+receiver should still verify `LORE_WEBHOOK_TOKEN` before trusting a request.
 
 ## Ownership and multi-user use
 

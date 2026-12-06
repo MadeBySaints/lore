@@ -109,7 +109,10 @@ func (s *Server) Activate(path string) error {
 	}
 	for _, project := range projects {
 		if resolved, err := bank.Resolve(project.Path); err == nil && resolved == root {
-			return s.Select(root)
+			if portfolio.Initialized(root) {
+				return s.Select(root)
+			}
+			break
 		}
 	}
 	_, err = s.Attach(root)

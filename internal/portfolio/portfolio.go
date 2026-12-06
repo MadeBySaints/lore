@@ -5,7 +5,6 @@ package portfolio
 
 import (
 	"os"
-	"path/filepath"
 	"time"
 
 	"lore/internal/bank"
@@ -57,7 +56,7 @@ func EntryFor(project config.Project) Entry {
 	entry.LastSync = status.LastSync
 	entry.Handoff = status.Handoff
 	entry.HandoffAt = status.HandoffAt
-	entry.Conflicts = ConflictCount(root)
+	entry.Conflicts = status.ConflictCount
 	if inspectErr != nil {
 		entry.Error = inspectErr.Error()
 	}
@@ -82,10 +81,4 @@ func Initialized(root string) bool {
 		}
 	}
 	return false
-}
-
-// ConflictCount counts preserved managed blocks waiting for review.
-func ConflictCount(root string) int {
-	matches, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md"))
-	return len(matches)
 }
