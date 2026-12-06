@@ -11,7 +11,11 @@
 # binaries match the build, that the release string is the source's, and that
 # the installed app can read the project's state at the source schema. A
 # mismatch fails the script, which is what keeps a stale install from meeting a
-# newer .lore/state.json.
+# newer .lore/state.json. Only -Project's state is preflighted, while the
+# install is per-user and shared by every attached project, so deploy from the
+# tree whose schema matters. A failed verification exits without reopening an
+# app it stopped: a build that cannot read the project is not put back in
+# service.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File bin/deploy-local.ps1
@@ -69,11 +73,10 @@ function Invoke-Lore([string[]]$Arguments) {
   }
 }
 
-function Assert-InstalledFile([string]$Built, [string]$Installed) {
+function Assert-InstalledFile([string]$Installed, [string]$ExpectedHash) {
   if (!(Test-Path -LiteralPath $Installed -PathType Leaf)) { throw "The installer did not create $Installed" }
-  $builtHash = (Get-FileHash -LiteralPath $Built -Algorithm SHA256).Hash
   $installedHash = (Get-FileHash -LiteralPath $Installed -Algorithm SHA256).Hash
-  if ($installedHash -ne $builtHash) {
+  if ($installedHash -ne $ExpectedHash) {
     throw "Installed $Installed does not match the build from this tree"
   }
 }
@@ -116,14 +119,16 @@ foreach ($path in @($release, $releaseLauncher, $installer)) {
   if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "The build did not create $path" }
 }
 
+$builtHash = (Get-FileHash -LiteralPath $release -Algorithm SHA256).Hash
+$builtLauncherHash = (Get-FileHash -LiteralPath $releaseLauncher -Algorithm SHA256).Hash
 $alreadyInstalled = (Test-Path -LiteralPath $target -PathType Leaf) -and
   (Test-Path -LiteralPath $launcher -PathType Leaf) -and
-  ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $release -Algorithm SHA256).Hash) -and
-  ((Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $releaseLauncher -Algorithm SHA256).Hash)
+  ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -eq $builtHash) -and
+  ((Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash -eq $builtLauncherHash)
 
 $running = Get-InstalledLoreProcesses
 if ($alreadyInstalled) {
-  Write-Host "== Lore $version is already installed at $install"
+  Write-Host '== The installed build already matches this tree'
   if ($running.Count -gt 0) { Write-Host '   The running app is left alone.' }
 } else {
   if ($running.Count -gt 0) {
@@ -156,8 +161,8 @@ if ($alreadyInstalled) {
   if ($setup.ExitCode -ne 0) { throw "Installer exited $($setup.ExitCode); see $log" }
 
   Write-Host '== Verifying the installed build'
-  Assert-InstalledFile $release $target
-  Assert-InstalledFile $releaseLauncher $launcher
+  Assert-InstalledFile $target $builtHash
+  Assert-InstalledFile $launcher $builtLauncherHash
 }
 
 $probe = Invoke-Lore @('version')
@@ -191,7 +196,7 @@ foreach ($dev in @((Join-Path $root 'build/lore.exe'), (Join-Path $root 'build/l
   }
 }
 
-Write-Host "== Lore $version (state schema $schema) is installed at $install"
+Write-Host "== Verified Lore $version (state schema $schema) at $install"
 $problems = @($report.checks | Where-Object { $_.status -ne 'ok' })
 if ($problems.Count -eq 0) {
   Write-Host '   Doctor: all checks pass.'

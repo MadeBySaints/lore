@@ -40,7 +40,8 @@ go build -o build\lore.exe .\cmd\lore
 
 ```powershell
 .\bin\package-go-windows.ps1
-.\build\installer\LoreGo-Setup-1.0.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+$setup = Get-ChildItem .\build\installer\LoreGo-Setup-*.exe | Sort-Object LastWriteTime | Select-Object -Last 1
+& $setup.FullName /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
 `bin/package-go-windows.ps1` needs Go 1.23 or newer and Inno Setup 6; if `rsrc` is on `PATH` it embeds the Lore icon, otherwise it builds without it. The setup script (`pkgbuild/windows-go.iss`) is per-user, installs to `%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and an Add/Remove Programs entry, and never touches a 0.8 `Programs\Lore` install. The installer's name and version come from `internal/version/version.go`. Uninstall from Add/Remove Programs.
