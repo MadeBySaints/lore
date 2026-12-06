@@ -46,7 +46,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Check installer syntax
-        run: sh -n bin/install.sh bin/build-releases.sh
+        run: sh -n bin/install.sh && sh -n bin/build-releases.sh
       - name: Build macOS and Linux archives
         run: sh bin/build-releases.sh
       - name: Install a Linux archive into a temporary prefix
