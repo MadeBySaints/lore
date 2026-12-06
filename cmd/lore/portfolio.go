@@ -4,30 +4,18 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"lore/internal/bank"
 	"lore/internal/brief"
 	"lore/internal/config"
-	"lore/internal/engine"
+	"lore/internal/portfolio"
 )
 
-// portfolioEntry is the read-only view of one attached project. It is built
-// from the project's own bank and state; no provider transcript is opened.
-type portfolioEntry struct {
-	Name      string    `json:"name"`
-	Path      string    `json:"path"`
-	Resolved  string    `json:"resolved,omitempty"`
-	Sessions  int       `json:"sessions"`
-	Notes     int       `json:"notes"`
-	LastSync  time.Time `json:"lastSync,omitempty"`
-	Handoff   string    `json:"handoff,omitempty"`
-	HandoffAt time.Time `json:"handoffAt,omitempty"`
-	Conflicts int       `json:"conflicts"`
-	Error     string    `json:"error,omitempty"`
-}
+// portfolioEntry is the read-only view of one attached project, shared with the
+// dashboard package.
+type portfolioEntry = portfolio.Entry
 
 // portfolioHit is one project's slice of a cross-project search.
 type portfolioHit struct {
@@ -44,65 +32,9 @@ func attachedProjects() []config.Project {
 	return config.Load().Projects
 }
 
-// projectEntry reads one attached project's memory without syncing it.
-func projectEntry(project config.Project) portfolioEntry {
-	name := project.Name
-	if name == "" {
-		name = bank.Name(project.Path)
-	}
-	entry := portfolioEntry{Name: name, Path: project.Path}
-	info, err := os.Stat(project.Path)
-	if err != nil || !info.IsDir() {
-		entry.Error = "folder not found"
-		return entry
-	}
-	root, err := bank.Resolve(project.Path)
-	if err != nil {
-		entry.Error = err.Error()
-		return entry
-	}
-	entry.Resolved = root
-	if !initialized(root) {
-		entry.Error = "no memory yet (run lore init)"
-		return entry
-	}
-	status, inspectErr := engine.Inspect(root)
-	entry.Sessions = status.Sessions
-	entry.Notes = status.Notes
-	entry.LastSync = status.LastSync
-	entry.Handoff = status.Handoff
-	entry.HandoffAt = status.HandoffAt
-	entry.Conflicts = conflictCount(root)
-	if inspectErr != nil {
-		entry.Error = inspectErr.Error()
-	}
-	return entry
-}
-
-// initialized reports whether a folder already has any of the three memory
-// files. A folder with none is attached but has no memory to read.
-func initialized(root string) bool {
-	for _, name := range bank.Files {
-		if bank.Exists(root, name) {
-			return true
-		}
-	}
-	return false
-}
-
-// conflictCount counts preserved managed blocks waiting for review.
-func conflictCount(root string) int {
-	matches, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md"))
-	return len(matches)
-}
-
 // portfolioEntries builds the list shown by `lore projects` and the dashboard.
 func portfolioEntries(projects []config.Project) []portfolioEntry {
-	entries := make([]portfolioEntry, 0, len(projects))
-	for _, project := range projects {
-		entries = append(entries, projectEntry(project))
-	}
-	return entries
+	return portfolio.Entries(projects)
 }
 
 // portfolioSearch reads each attached project's rendered memory. It is
@@ -127,7 +59,7 @@ func portfolioSearch(projects []config.Project, query string, limit int) []portf
 			hits = append(hits, hit)
 			continue
 		}
-		if !initialized(root) {
+		if !portfolio.Initialized(root) {
 			hit.Error = "no memory yet (run lore init)"
 			hits = append(hits, hit)
 			continue

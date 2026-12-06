@@ -1,5 +1,5 @@
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const state = { status: null, file: "wiki.md", doc: "", browser: "", pick: "" };
+const state = { status: null, file: "wiki.md", doc: "", browser: "", pick: "", portfolio: false };
 
 async function api(path, body) {
   const options = body === undefined ? {} : {
@@ -74,10 +74,14 @@ async function refresh() {
   // click that blurs the input just as the timer fires.
   const active = document.activeElement;
   if (active && active.id === "note") return;
-  document.getElementById("projects").innerHTML = (data.projects || []).map(p =>
-    '<button class="project' + (p.path === data.project ? " active" : "") + '" onclick="attach(' + JSON.stringify(p.path).replace(/"/g, "&quot;") + ')">' +
-    esc(p.name) + '<small>' + esc(p.path) + '</small></button>').join("") ||
-    '<div class="hint">No projects yet.</div>';
+  const listed = data.portfolio && data.portfolio.length ? data.portfolio : (data.projects || []);
+  document.getElementById("projects").innerHTML = listed.map(p => {
+    const active = p.active || p.path === data.project;
+    const detail = p.error ? p.error : (p.sessions || 0) + " session(s) · " + timeAgo(p.lastSync);
+    const dot = p.error ? " bad" : p.watching ? " ok" : "";
+    return '<button class="project' + (active ? " active" : "") + '" onclick="attach(' + JSON.stringify(p.path).replace(/"/g, "&quot;") + ')">' +
+      '<span class="dot' + dot + '"></span>' + esc(p.name) + '<small>' + esc(p.error || detail) + '</small></button>';
+  }).join("") || '<div class="hint">No projects yet.</div>';
   render();
   const input = document.getElementById("note");
   if (input && draft) input.value = draft;
@@ -93,10 +97,15 @@ async function openProject(name) {
 function render() {
   const data = state.status || {};
   const main = document.getElementById("main");
-  if (!data.attached) {
+  const attached = data.portfolio && data.portfolio.length;
+  if (!data.attached && !attached) {
     main.innerHTML = '<div class="empty"><h1>Your project\'s memory, kept silently.</h1>' +
       '<p>Choose a folder. Lore creates AGENTS.md, wiki.md and index.md if they are missing, installs the Claude Code hooks, registers its Freebuff MCP tools, and keeps the files current while you work.</p>' +
       '<button class="btn" onclick="openPicker()">Choose a project folder</button></div>';
+    return;
+  }
+  if (!data.attached || state.portfolio) {
+    renderPortfolio(data);
     return;
   }
   const status = data.status || {};
@@ -113,7 +122,8 @@ function render() {
     : "";
   main.innerHTML = banner + cloudNotice + issueNotice +
     '<header><div><h1>' + esc(status.name || "Project") + '</h1><div class="path">' + esc(data.project) + '</div></div>' +
-    '<div class="actions"><button class="btn" id="handoffOpen" onclick="openHandoff()">Handoff</button>' +
+    '<div class="actions"><button class="btn ghost" onclick="showPortfolio()">Projects</button>' +
+    '<button class="btn" id="handoffOpen" onclick="openHandoff()">Handoff</button>' +
     '<button class="btn ghost" onclick="syncNow()">Sync now</button>' +
     '<button class="btn ghost" onclick="detach()">Detach</button></div></header>' +
     '<div class="stats">' +
@@ -127,7 +137,7 @@ function render() {
     '<button class="btn" onclick="addNote()">Remember</button></div>' +
     '<footer>Claude hooks: ' + (status.claude ? "on" : "off") + ' · Claude MCP: ' + (status.claudeMCP ? "on" : "off") +
     ' · Freebuff MCP: ' + (status.freebuff ? "on" : "off") +
-    ' · watching every 30s' + (data.watching ? "" : " (paused)") + '</footer>';
+    ' · watching ' + (data.watchingCount || 0) + ' project(s) every 30s' + (data.watching ? "" : " (paused)") + '</footer>';
   document.getElementById("doc").innerHTML = markdown(state.doc) || '<p><em>Empty.</em></p>';
   if (!state.doc) openProject(state.file);
 }
@@ -136,6 +146,7 @@ async function attach(path) {
   const data = await api("/api/project", { path });
   if (data.error) alert(data.error);
   closePicker();
+  state.portfolio = false;
   await refresh();
   await openProject(state.file);
 }
@@ -143,7 +154,50 @@ async function attach(path) {
 async function detach() {
   await api("/api/detach", {});
   state.doc = "";
+  state.portfolio = true;
   await refresh();
+}
+
+function showPortfolio() {
+  state.portfolio = true;
+  render();
+}
+
+function showProject() {
+  state.portfolio = false;
+  render();
+}
+
+// renderPortfolio is the read-only overview of every attached project. It uses
+// only the memory and state each project already has; the watcher keeps the
+// numbers current in the background.
+function renderPortfolio(data) {
+  const entries = data.portfolio || [];
+  const main = document.getElementById("main");
+  const cards = entries.map(p => {
+    const active = p.active || p.path === data.project;
+    const stateLabel = p.error ? "unreadable" : p.watching ? "watching" : "idle";
+    const handoff = p.handoff ? '<div class="phandoff">' + esc(p.handoff) + '</div>' : "";
+    const conflicts = p.conflicts ? '<div class="warn">' + p.conflicts + ' preserved block(s) need review</div>' : "";
+    const problem = p.error || p.lastError;
+    const error = problem ? '<div class="warn">' + esc(problem) + '</div>' : "";
+    return '<button class="pcard' + (active ? " active" : "") + '" onclick="attach(' + JSON.stringify(p.path).replace(/"/g, "&quot;") + ')">' +
+      '<div class="phead"><span class="dot ' + (p.error ? "bad" : p.watching ? "ok" : "") + '"></span>' +
+      '<span class="name">' + esc(p.name) + '</span><span class="pill">' + stateLabel + '</span></div>' +
+      '<div class="ppath">' + esc(p.path) + '</div>' +
+      '<div class="pstats"><span><b>' + (p.sessions || 0) + '</b> sessions</span>' +
+      '<span><b>' + (p.notes || 0) + '</b> notes</span>' +
+      '<span>synced ' + timeAgo(p.lastSync) + '</span></div>' +
+      error + handoff + conflicts + '</button>';
+  }).join("");
+  main.innerHTML = '<header><div><h1>Projects</h1><div class="path">' + entries.length +
+    ' attached · ' + (data.watchingCount || 0) + ' watched every 30s</div></div><div class="actions">' +
+    (data.attached ? '<button class="btn" onclick="showProject()">Back to project</button>' : '') +
+    '<button class="btn ghost" onclick="openPicker()">Choose a folder…</button></div></header>' +
+    (entries.length ? '<div class="portfolio">' + cards + '</div>' :
+      '<div class="empty"><h1>No projects attached yet.</h1><p>Choose a folder to start its memory.</p>' +
+      '<button class="btn" onclick="openPicker()">Choose a project folder</button></div>') +
+    '<p class="hint" style="margin-top:16px">Each project keeps its own AGENTS.md, wiki.md and index.md. The portfolio reads only what each project already recorded.</p>';
 }
 
 async function syncNow() {

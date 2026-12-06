@@ -589,6 +589,9 @@ func cmdDesktop(args []string) {
 	}
 	dashboard := server.New()
 	defer dashboard.Close()
+	// Listen to every attached project, not only the one that opened the
+	// window. An explicit --project still becomes the active view.
+	dashboard.Resume()
 	if *project != "" {
 		if _, err := dashboard.Attach(projectRoot(*project)); err != nil {
 			fatal("%v", err)
