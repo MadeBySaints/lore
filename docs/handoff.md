@@ -170,7 +170,8 @@ The project header's health chip opens the actionable checks: missing memory
 files, preserved conflicts, a stale sync or handoff, unreadable stores and
 Cloud-only chats. **All projects** in the sidebar returns to the portfolio, and
 **Settings** hides the expected Cloud-chat notice for this user. A
-preserved-block banner lists each copy and dismisses it after review. The handoff
+preserved-block banner lists each copy, generates an agent prompt to resolve it
+with **Resolve…**, and dismisses it after review. The handoff
 form captures the summary, next step, avoid note and optional board card without
 opening a terminal. It is five embedded files under
 `internal/server/web`: markup, the stylesheet and the script. Keep the styling

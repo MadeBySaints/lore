@@ -208,8 +208,58 @@ async function openConflicts() {
   const conflicts = data.conflicts || [];
   list.innerHTML = conflicts.length ? conflicts.map(c =>
     '<div class="conflict"><div class="chead"><b>' + esc(c.name) + '</b>' +
-    '<button class="btn ghost" onclick="dismissConflict(' + JSON.stringify(c.name).replace(/"/g, "&quot;") + ')">Dismiss</button></div>' +
+    '<div class="cactions">' +
+    '<button class="btn ghost" onclick="openResolve(' + JSON.stringify(c.name).replace(/"/g, "&quot;") + ')">Resolve…</button>' +
+    '<button class="btn ghost" onclick="dismissConflict(' + JSON.stringify(c.name).replace(/"/g, "&quot;") + ')">Dismiss</button>' +
+    '</div></div>' +
     '<pre>' + esc(c.text) + '</pre></div>').join("") : '<p class="hint">No preserved blocks.</p>';
+}
+
+let resolveName = "";
+
+async function openResolve(name) {
+  const data = await api("/api/conflicts?prompt=" + encodeURIComponent(name));
+  if (data.error) { alert(data.error); return; }
+  closeConflicts();
+  resolveName = name;
+  document.getElementById("resolveTitle").textContent = data.target ? "Resolve " + data.target : "Resolve preserved block";
+  document.getElementById("resolveTarget").textContent = data.target ? "Live file: " + data.target : "Copy: " + name;
+  document.getElementById("resolvePrompt").value = data.prompt;
+  document.getElementById("resolveCopy").textContent = "Copy prompt";
+  document.getElementById("resolve").classList.add("open");
+}
+
+function closeResolve() {
+  document.getElementById("resolve").classList.remove("open");
+}
+
+async function copyResolvePrompt() {
+  const area = document.getElementById("resolvePrompt");
+  const button = document.getElementById("resolveCopy");
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(area.value);
+    copied = true;
+  } catch (err) {}
+  if (!copied) {
+    area.focus();
+    area.select();
+    try { copied = document.execCommand("copy"); } catch (err) { copied = false; }
+  }
+  button.textContent = copied ? "Copied" : "Select and copy";
+  setTimeout(() => { button.textContent = "Copy prompt"; }, 1800);
+}
+
+async function dismissResolved() {
+  if (!resolveName) return;
+  if (!confirm("Dismiss " + resolveName + "?\n\nDo this only after the agent has moved anything worth keeping.")) return;
+  const data = await api("/api/conflicts", { name: resolveName });
+  if (data.error) { alert(data.error); return; }
+  resolveName = "";
+  closeResolve();
+  await refresh();
+  const remaining = state.status && state.status.status ? state.status.status.conflictCount : 0;
+  if (remaining) await openConflicts();
 }
 
 function closeConflicts() {
@@ -328,6 +378,7 @@ async function saveHandoff() {
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
   if (document.getElementById("handoff").classList.contains("open")) closeHandoff();
+  else if (document.getElementById("resolve").classList.contains("open")) closeResolve();
   else if (document.getElementById("settings").classList.contains("open")) closeSettings();
   else if (document.getElementById("conflicts").classList.contains("open")) closeConflicts();
   else if (document.getElementById("picker").classList.contains("open")) closePicker();

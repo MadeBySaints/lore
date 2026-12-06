@@ -94,9 +94,14 @@ outside Lore, the next sync:
 3. replaces the block with the newly rendered one.
 
 Nothing is silently discarded. To resolve a conflict, read the copy and move
-anything you want to keep **outside** the markers (or into a note/handoff). Then
-retire the copy: the dashboard's preserved-block banner opens each file with a
-**Dismiss** action, or use `lore conflicts --show FILE` and
+anything you want to keep **outside** the markers (or into a note/handoff). The
+dashboard's preserved-block banner gives each file a **Resolve…** action, which
+builds a prompt naming the copy, the live file and the preserved text; paste it
+into the agent working in that project so it can compare the two and keep the
+intent outside the markers. The same prompt is available as
+`lore conflicts --prompt FILE`.
+
+After the agent has resolved it, retire the copy with **Dismiss** or
 `lore conflicts --dismiss FILE` (`--dismiss-all` clears the folder). Deleting the
 copy is what retires the warning; `lore sync` never removes `.lore/conflicts` on
 its own, and `lore doctor` reports the copies that remain. If the file was edited by a merge

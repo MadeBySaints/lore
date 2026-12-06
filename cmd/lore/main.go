@@ -115,7 +115,7 @@ Usage:
   lore forget --note "..."              remove a note (or --session ID --source NAME)
   lore retain [--journal-sessions N] [--journal-bytes N]  cap the journal view
   lore prune --before DATE --archive FILE  archive and remove older digests
-  lore conflicts [--show FILE] [--dismiss FILE|--dismiss-all]  review preserved blocks
+  lore conflicts [--show FILE] [--prompt FILE] [--dismiss FILE|--dismiss-all]  review preserved blocks
   lore export [--project DIR] [--output FILE|-]  write a portable memory archive
   lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
   lore context [--recent] [--query Q]   print the prioritized memory
@@ -532,6 +532,7 @@ func cmdConflicts(args []string) {
 	fs := flag.NewFlagSet("conflicts", flag.ExitOnError)
 	project := fs.String("project", "", "project folder")
 	show := fs.String("show", "", "print one preserved block")
+	prompt := fs.String("prompt", "", "print a ready-to-send agent prompt for one preserved block")
 	dismiss := fs.String("dismiss", "", "delete one preserved block after review")
 	dismissAll := fs.Bool("dismiss-all", false, "delete every preserved block after review")
 	jsonOut := fs.Bool("json", false, "print JSON")
@@ -552,6 +553,18 @@ func cmdConflicts(args []string) {
 	conflicts, err := engine.Conflicts(root)
 	if err != nil {
 		fatal("%v", err)
+	}
+	if *prompt != "" {
+		resolution, err := engine.PromptForConflict(root, *prompt)
+		if err != nil {
+			fatal("%v", err)
+		}
+		if *jsonOut {
+			printJSON(resolution)
+			return
+		}
+		fmt.Print(resolution.Prompt)
+		return
 	}
 	if *show != "" {
 		for _, conflict := range conflicts {
@@ -588,7 +601,7 @@ func cmdConflicts(args []string) {
 	for _, conflict := range conflicts {
 		fmt.Printf("  %s (%d bytes)\n", conflict.Name, len(conflict.Text))
 	}
-	fmt.Println("Review with `lore conflicts --show FILE`, then remove with `lore conflicts --dismiss FILE`.")
+	fmt.Println("Review with `lore conflicts --show FILE`, generate a fix prompt with `lore conflicts --prompt FILE`, then remove with `lore conflicts --dismiss FILE`.")
 }
 
 func cmdExport(args []string) {
