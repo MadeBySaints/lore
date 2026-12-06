@@ -121,6 +121,32 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	if card, _ := statusBody["handoffCard"].(string); card != "https://boardhydra.com/app/board?card=abc" {
 		t.Fatalf("card link did not reach status: %v", status)
 	}
+	mobile := getJSON(t, server.URL+"/api/mobile")
+	if mobile["attached"] != true || mobile["name"] == "" {
+		t.Fatalf("mobile payload = %v", mobile)
+	}
+	if _, ok := mobile["root"]; ok {
+		t.Fatal("mobile payload exposed the project root")
+	}
+	if _, ok := mobile["project"]; ok {
+		t.Fatal("mobile payload exposed the project path")
+	}
+	mobileHandoff, _ := mobile["handoff"].(map[string]any)
+	if mobileHandoff == nil || mobileHandoff["summary"] != "The dashboard can record a handoff" {
+		t.Fatalf("mobile handoff = %v", mobile["handoff"])
+	}
+	if mobileHandoff["card"] != "https://boardhydra.com/app/board?card=abc" {
+		t.Fatalf("mobile card = %v", mobileHandoff["card"])
+	}
+	page, pageErr := http.Get(server.URL + "/mobile")
+	if pageErr != nil {
+		t.Fatal(pageErr)
+	}
+	body, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	if page.StatusCode != http.StatusOK || !strings.Contains(string(body), "Read-only") {
+		t.Fatalf("mobile page status = %d, body = %s", page.StatusCode, body)
+	}
 	file = getJSON(t, server.URL+"/api/file?name=wiki.md")
 	if text, _ := file["text"].(string); !strings.Contains(text, "Run the release gate") || !strings.Contains(text, "Do not restyle the dashboard") || !strings.Contains(text, "Card: <https://boardhydra.com/app/board?card=abc>") {
 		t.Fatal("handoff did not reach wiki.md")

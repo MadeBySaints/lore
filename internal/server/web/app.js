@@ -126,6 +126,7 @@ function render() {
     '<header><div><h1>' + esc(status.name || "Project") + '</h1><div class="path">' + esc(data.project) + '</div>' +
     '<button class="health ' + esc(health.level || "ok") + '" id="healthChip" onclick="toggleHealth()" aria-expanded="' + (state.healthOpen ? "true" : "false") + '">' + esc(health.summary) + '</button></div>' +
     '<div class="actions"><button class="btn ghost" onclick="showPortfolio()">Projects</button>' +
+    '<a class="btn ghost" href="/mobile" target="_blank" rel="noreferrer">Mobile</a>' +
     '<button class="btn" id="handoffOpen" onclick="openHandoff()">Handoff</button>' +
     '<button class="btn ghost" onclick="syncNow()">Sync now</button>' +
     '<button class="btn ghost" onclick="detach()">Detach</button></div></header>' +
