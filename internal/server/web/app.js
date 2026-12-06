@@ -233,7 +233,7 @@ async function addNote() {
 }
 
 function openHandoff() {
-  for (const id of ["handoffSummary", "handoffNext", "handoffAvoid"]) {
+  for (const id of ["handoffSummary", "handoffNext", "handoffAvoid", "handoffCard"]) {
     document.getElementById(id).value = "";
   }
   document.getElementById("handoff").classList.add("open");
@@ -258,7 +258,8 @@ async function saveHandoff() {
     const data = await api("/api/handoff", {
       summary,
       next: document.getElementById("handoffNext").value,
-      avoid: document.getElementById("handoffAvoid").value
+      avoid: document.getElementById("handoffAvoid").value,
+      card: document.getElementById("handoffCard").value.trim()
     });
     if (data.error) { alert(data.error); return; }
     closeHandoff();

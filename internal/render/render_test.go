@@ -49,6 +49,7 @@ func sample() (*state.State, project.Snapshot, time.Time) {
 		Handoffs: []state.Handoff{{
 			At: now, Source: "codex", Summary: "The renderer is split; the installer is untested.",
 			Next: []string{"Run the Windows installer"}, Avoid: []string{"Do not restyle the dashboard"},
+			Card: "https://boardhydra.com/app/board?card=abc",
 		}},
 		Diagnostics: transcripts.Diagnostics{CloudOnly: 2},
 	}

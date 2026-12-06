@@ -48,14 +48,18 @@ func TestHandoffIsPinnedAndInjectedAtSessionStart(t *testing.T) {
 		Open:    []string{"Which port should the tray use?"},
 		Source:  "codex",
 		Author:  "codex",
+		Card:    "https://boardhydra.com/app/board?card=abc",
 	}, now); err != nil {
 		t.Fatal(err)
 	}
 	wiki := read(t, filepath.Join(root, bank.WikiFile))
-	for _, want := range []string{"Where we left off", "Run the Windows installer", "Do not rewrite the dashboard", "Which port"} {
+	for _, want := range []string{"Where we left off", "Run the Windows installer", "Do not rewrite the dashboard", "Which port", "Card: <https://boardhydra.com/app/board?card=abc>"} {
 		if !strings.Contains(wiki, want) {
 			t.Fatalf("wiki.md is missing %q:\n%s", want, wiki)
 		}
+	}
+	if _, err := Handoff(root, state.Handoff{Summary: "A bad card link", Card: "http://boardhydra.com/card/1"}, now); err == nil {
+		t.Fatal("a non-https card link was accepted")
 	}
 	agents := read(t, filepath.Join(root, bank.AgentsFile))
 	if !strings.Contains(agents, "Where we left off") {

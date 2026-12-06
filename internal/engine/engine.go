@@ -169,8 +169,9 @@ type Status struct {
 	ConflictCount int                    `json:"conflictCount,omitempty"`
 	Coverage      []transcripts.Coverage `json:"coverage,omitempty"`
 	// Handoff is the newest agent-authored briefing, when there is one.
-	Handoff   string    `json:"handoff,omitempty"`
-	HandoffAt time.Time `json:"handoffAt,omitempty"`
+	Handoff     string    `json:"handoff,omitempty"`
+	HandoffAt   time.Time `json:"handoffAt,omitempty"`
+	HandoffCard string    `json:"handoffCard,omitempty"`
 }
 
 // Sync reads new transcripts, then rewrites the generated section of all three
@@ -549,6 +550,11 @@ func Handoff(root string, h state.Handoff, now time.Time) (Result, error) {
 		return Result{Root: root}, err
 	}
 	defer lock.Release()
+	card, err := state.CleanCardURL(h.Card)
+	if err != nil {
+		return Result{}, err
+	}
+	h.Card = card
 	st, err := state.Load(root)
 	if err != nil {
 		return Result{}, err
@@ -655,6 +661,7 @@ func Inspect(root string) (Status, error) {
 	if h := st.LatestHandoff(); h != nil {
 		status.Handoff = h.Summary
 		status.HandoffAt = h.At
+		status.HandoffCard = h.Card
 	}
 	return status, nil
 }

@@ -74,6 +74,10 @@ From a terminal:
 
 **Freebuff.** Freebuff has no lifecycle hook file. Lore therefore injects the prompt the way Freebuff reads one: through the managed block in `AGENTS.md`, which it loads when a chat starts. Lore also registers an MCP server in `.agents/mcp.json`, exposing `lore_context`, `lore_handoff`, `lore_remember`, `lore_search`, `lore_forget` and `lore_sync`. Freebuff Desktop asks for approval the first time a project runs `.agents` servers.
 
+A handoff can name the BoardHydra card the work advances with `--card`
+(https only). Lore stores and renders the link; it never calls the board or
+copies card text into memory. See [`docs/boardhydra.md`](docs/boardhydra.md).
+
 **Codex.** Codex reads `AGENTS.md`, so it gets the same prompt. The committed prompt uses the stable `lore` command and names the project launcher at `.lore/bin/lore` (Windows: `lore.cmd`), so it does not point at one machine's build path; Codex has no Lore MCP registration.
 
 ## What Lore reads
@@ -97,7 +101,7 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore sync [--project DIR]` | Read new sessions and refresh the three files. |
 | `lore remember "text" [--project DIR]` | Record a decision in `wiki.md`. |
 | `lore note "text"` | One-line shortcut for `lore remember`; in chat, `lore_remember` does the same. |
-| `lore handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION]` | Record where this session stopped; the next session sees it first. |
+| `lore handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION] [--card URL]` | Record where this session stopped; the next session sees it first. `--card` links the BoardHydra card it advances (read-only). |
 | `lore forget --note "text"` or `lore forget --session ID --source NAME` | Remove a note or tombstone a session. |
 | `lore export [--project DIR] [--output FILE]` | Write a redacted archive of notes, handoffs and session digests (`-` writes to stdout). |
 | `lore import [--project DIR] FILE [--json]` | Merge an archive additively (`FILE` or `-`); never deletes or weakens a target digest. |

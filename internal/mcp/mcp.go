@@ -138,6 +138,7 @@ func tools() []tool {
 				"open":    list("Questions that still need a decision"),
 				"author":  map[string]any{"type": "string", "description": "Optional agent or person name"},
 				"source":  map[string]any{"type": "string", "description": "Optional provider, such as claude-code or codex"},
+				"card":    map[string]any{"type": "string", "description": "Optional read-only https link to the board card this work advances"},
 			}, "summary"),
 		},
 		{
@@ -210,6 +211,7 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 			Open:    stringList(params.Arguments["open"]),
 			Author:  stringArg("author"),
 			Source:  stringArg("source"),
+			Card:    stringArg("card"),
 		}, time.Now())
 		if err != nil {
 			return text("Lore could not record the handoff: " + err.Error()), nil

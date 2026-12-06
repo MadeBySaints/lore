@@ -144,6 +144,34 @@ func TestAddNoteRedactsCredentialsAndKeepsTextValid(t *testing.T) {
 	}
 }
 
+func TestCleanCardURL(t *testing.T) {
+	good := map[string]string{
+		"": "",
+		"https://boardhydra.com/app/board?card=abc": "https://boardhydra.com/app/board?card=abc",
+		"  https://example.com/cards/42  ":          "https://example.com/cards/42",
+	}
+	for in, want := range good {
+		got, err := CleanCardURL(in)
+		if err != nil || got != want {
+			t.Fatalf("CleanCardURL(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	bad := []string{
+		"http://boardhydra.com/card/1",
+		"javascript:alert(1)",
+		"https://user:pass@boardhydra.com/card/1",
+		"https://boardhydra.com/a b",
+		"https://boardhydra.com/<script>",
+		"boardhydra.com/card/1",
+		"https://" + strings.Repeat("a", 500),
+	}
+	for _, in := range bad {
+		if got, err := CleanCardURL(in); err == nil {
+			t.Fatalf("CleanCardURL(%q) = %q, want an error", in, got)
+		}
+	}
+}
+
 func TestSearchSessionsFindsHistoryThatIsNotRendered(t *testing.T) {
 	s := &State{Version: Version}
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

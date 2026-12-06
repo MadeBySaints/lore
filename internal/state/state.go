@@ -9,6 +9,7 @@ package state
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -45,6 +46,10 @@ type Handoff struct {
 	Next    []string  `json:"next,omitempty"`
 	Avoid   []string  `json:"avoid,omitempty"`
 	Open    []string  `json:"open,omitempty"`
+	// Card is a read-only link to the board card this work advances. It is a
+	// link, never imported board content: the card's text stays on the board
+	// and is not treated as memory or as instructions.
+	Card string `json:"card,omitempty"`
 }
 
 // Forgotten is a tombstone. A transcript stamp means a forgotten session would
@@ -410,7 +415,42 @@ func CleanHandoff(h Handoff) Handoff {
 	h.Next = cleanList(h.Next, 5, 220)
 	h.Avoid = cleanList(h.Avoid, 5, 220)
 	h.Open = cleanList(h.Open, 5, 220)
+	if card, err := CleanCardURL(h.Card); err == nil {
+		h.Card = card
+	} else {
+		// An archive or an old state may carry a URL this build will not put in
+		// a committed file. Keep the briefing and drop only the bad link.
+		h.Card = ""
+	}
 	return h
+}
+
+// CleanCardURL validates the optional board-card link. Only an https URL with
+// a host and no credentials is accepted, and characters that would break a
+// Markdown autolink or inject a line are refused. The link is stored and
+// rendered, never followed or read.
+func CleanCardURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if len(raw) > 500 {
+		return "", fmt.Errorf("a card link is limited to 500 characters")
+	}
+	if strings.ContainsAny(raw, " \t\r\n<>\"'`") {
+		return "", fmt.Errorf("a card link cannot contain spaces, quotes or angle brackets")
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("card link is not a valid URL: %w", err)
+	}
+	if !strings.EqualFold(parsed.Scheme, "https") || parsed.Hostname() == "" {
+		return "", fmt.Errorf("a card link must be an https URL")
+	}
+	if parsed.User != nil {
+		return "", fmt.Errorf("a card link cannot contain a username or password")
+	}
+	return parsed.String(), nil
 }
 
 // LatestHandoff returns the newest handoff, or nil when none was recorded.
