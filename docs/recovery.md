@@ -40,7 +40,9 @@ changing anything.
 3. **A newer schema** is refused. The error says which schema the file uses and
    which schema this build reads. Upgrade Lore, or copy the state aside and start
    a new one; do not downgrade by overwriting it, because it may contain notes
-   this build cannot see.
+   this build cannot see. The shim, hooks and MCP servers run the installed
+   binary, not a source build: on Windows `bin/deploy-local.ps1` rebuilds and
+   installs it in place, then checks the version and the schema it can read.
 4. **A corrupt state file** is also refused, untouched. A sync will not silently
    replace it with an empty state.
 

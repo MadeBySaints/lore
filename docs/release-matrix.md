@@ -76,5 +76,8 @@ not evidence for the release.
 
 The Windows installer is rebuilt from the release commit and installed on the
 current profile before a tag. `bin/test-installed-cli.ps1` covers a fresh
-isolated install. The installer is built locally; a source/tag GitHub release
-does not attach it unless an asset-upload path is available.
+isolated install, and `bin/deploy-local.ps1` updates the current profile in
+place after any source change, verifying both the release string and the state
+schema the installed build can read. The installer is built locally; a
+source/tag GitHub release does not attach it unless an asset-upload path is
+available.
