@@ -31,8 +31,8 @@ in the text. The questions are about the real project, not a synthetic fixture:
 
 | Budget | Output bytes | Sections kept (bytes) | Q1 release | Q2 sync lock | Q3 dashboard |
 | --- | --- | --- | --- | --- | --- |
-| 4,000 | 3,952 | prompt 832, handoff 451, wiki.md 2,622 | yes | yes | no |
-| 12,000 | 11,930 | prompt 832, handoff 451, wiki.md 4,798, recent 1,825, index.md 3,945 | yes | yes | yes |
+| 4,000 | 3,952 | prompt 832, handoff 451, wiki.md 2,622 | yes | no | no |
+| 12,000 | 11,811 | prompt 832, handoff 451, wiki.md 4,798, recent 1,825, index.md 3,826 | yes | yes | yes |
 | 24,000 | 12,936 | prompt 832, handoff 451, wiki.md 4,798, recent 1,825, index.md 4,951 | yes | yes | yes |
 
 The 24k run is smaller than its ceiling because this project's whole rendered
@@ -42,19 +42,20 @@ their contents.
 
 ## What the numbers mean
 
-- **4k is a handoff-and-decisions budget.** It answers "what just happened and
-  what should I avoid?" but it drops the code map completely. An agent asked to
-  change code at 4k knows the state but not where the code lives. Do not treat
-  4k as enough for an unfamiliar codebase.
+- **4k is a handoff budget.** It answers "what just happened and what should I
+  avoid?" but the wiki is cut before the sync-lock decision and the code map is
+  absent. An agent at 4k knows the state but not why it is safe or where the code
+  lives. Do not treat 4k as enough for an unfamiliar codebase.
 - **12k is the smallest budget that fully answered all three questions.** It
   keeps the complete wiki and a useful slice of the code map. The default
   (24k) is larger for headroom, not because this project needs it.
-- **The priority order is doing its job.** The handoff and the wiki's decisions
-  survive at every budget, before recent sessions or the code map. A new agent
-  gets the "where we stopped" answer even on the smallest setting.
+- **The priority order still puts the handoff first.** That is why 4k is useful
+  at all: it keeps the current state before anything else. The decisions need
+  the next slice, which 12k supplies.
 - **No reordering is warranted.** Moving the code map ahead of the decisions
   would trade a resumable briefing for a file list, which is the wrong trade for
-  the first turn of a session.
+  the first turn of a session. If a caller needs decisions at a very small
+  budget, raise the budget instead of moving the map up.
 
 ## Limits
 

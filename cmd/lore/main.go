@@ -610,7 +610,9 @@ func cmdDesktop(args []string) {
 	// window. An explicit --project still becomes the active view.
 	dashboard.Resume()
 	if *project != "" {
-		if _, err := dashboard.Attach(projectRoot(*project)); err != nil {
+		// Resume already started the watcher for a remembered project. Activate
+		// selects that watcher instead of reinstalling hooks on every launch.
+		if err := dashboard.Activate(projectRoot(*project)); err != nil {
 			fatal("%v", err)
 		}
 	}

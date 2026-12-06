@@ -110,7 +110,7 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore prompt [--project DIR]` | Print the session-start note. |
 | `lore hook [--project DIR]` | Claude Code hook entry point (reads its JSON on stdin). |
 | `lore mcp [--project DIR]` | MCP stdio server for Freebuff and other agents. |
-| `lore desktop [--project DIR] [--port 7317] [--tray]` | Local dashboard with folder picker, a portfolio of attached projects and one silent watcher per project; `--tray` keeps it in the notification area. |
+| `lore desktop [--project DIR] [--port 7317] [--tray]` | Local dashboard with folder picker, a portfolio of attached projects and one silent watcher per project; `--tray` keeps it running after the window closes (notification area on Windows, foreground on macOS/Linux). |
 | `lore status` | Show what is installed, as text or `--json`. |
 
 The project defaults to the current directory or `$LORE_PROJECT`.
@@ -146,9 +146,10 @@ lore sync
 
 Events are `sync` (created, updated, sessions, notes), `note` (text), `handoff`
 (text, next, avoid) and `forget` (removed). The body never contains a transcript
-or a provider path, and Lore adds no full project path; the project is only its
-base name. The text you record is sent as written after secret redaction, so it
-can contain a path you typed. Delivery is one attempt with a two-second timeout. A failed delivery prints a warning and
+or any path Lore adds (a provider transcript path or the full project path); the
+project is only its base name. The text you record is sent verbatim after secret
+redaction, so it can contain a path you typed yourself. Delivery is one attempt
+with a two-second timeout. A failed delivery prints a warning and
 appears as `webhookError` in JSON, but never fails the memory write. A receiver
 that is down costs at most the timeout, and the watcher continues.
 

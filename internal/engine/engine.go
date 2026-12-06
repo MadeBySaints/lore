@@ -630,8 +630,17 @@ func Inspect(root string) (Status, error) {
 	status.Notes = len(st.Notes)
 	status.LastSync = st.LastSync
 	status.CloudOnly = st.Diagnostics.CloudOnly
-	status.Issues = st.Diagnostics.Issues
-	status.Conflicts = st.Diagnostics.Conflicts
+	status.Conflicts = append(status.Conflicts, st.Diagnostics.Conflicts...)
+	for _, issue := range st.Diagnostics.Issues {
+		// States written before the split put preserved blocks in Issues. A
+		// conflict is not an unreadable store, so classify it once here for
+		// every reader instead of asking each output to filter the text.
+		if strings.Contains(issue, "was edited outside Lore") {
+			status.Conflicts = append(status.Conflicts, issue)
+			continue
+		}
+		status.Issues = append(status.Issues, issue)
+	}
 	if matches, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(matches) > 0 {
 		status.ConflictCount = len(matches)
 	}
