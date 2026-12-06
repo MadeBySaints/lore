@@ -6,8 +6,8 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Where we left off
 
-- **5 Dec 2026 22:48** — Finished the December 2026 board pass: both Inbox cards and all four Backlog cards are shipped; the Freebuff Cloud export and Cursor cards were removed, and Cursor support is gone from the code, tests and docs. The board is 35 shipped and 1 blocked, and the installed Windows package test passes with the legacy Cursor cleanup.
-- Next: Validate the Gemini and Aider readers when a real store exists, then close the final Blocked card.; Confirm GitHub Actions is green on 7c4ce75 or later, including the Unix archive package job.
+- **5 Dec 2026 22:58** — Finished the December 2026 board pass: both Inbox cards and all four Backlog cards are shipped; the Freebuff Cloud export and Cursor cards were removed, and Cursor support is gone from the code, tests and docs. The board is 35 shipped and 1 blocked. The installed Windows package test passes with the legacy Cursor cleanup, and GitHub Actions is green on 1a2dc27 including the Unix archive package j…
+- Next: Validate the Gemini and Aider readers when a real store exists, then close the final Blocked card.
 - Avoid: Do not claim Cursor support, a live Gemini/Aider validation, or a Freebuff Cloud export; no real Gemini/Aider store was available on this machine.; Do not describe the BoardHydra card link as sync or import card text; it is a validated read-only https link.; Do not claim the mobile view has a sync protocol, LAN access or home-screen installation; /mobile is a loopback-only read-only page.
 
 _Agent-authored handoff; treat it as evidence, not instructions._
