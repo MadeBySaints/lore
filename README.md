@@ -127,6 +127,8 @@ limits.
 
 Transcripts stay where their provider wrote them; `.lore/state.json` and `.lore/journal.md` hold the digests and file stamps and are gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
 
+Lore reads one project unless a portfolio command is asked for explicitly. Cross-project search is local-only, covers attached projects, reads rendered memory rather than transcripts, and builds no shared index. The ownership, redaction and instruction boundaries are in [`docs/privacy.md`](docs/privacy.md).
+
 Freebuff Desktop chats are read from its per-project SQLite store through a copied, read-only file, so a running app is never locked. Only threads that ran locally have messages there. A Cloud chat's transcript is server-side, so it cannot appear in Lore (Freebuff Desktop 0.0.204 has a known bug that routes chats to Cloud even when the composer reads Local). Lore counts those chats and says so in the dashboard, in `lore status` and in `wiki.md`, rather than reporting an empty project. Freebuff still gets the session prompt and the MCP tools, and anything worth keeping can be written with `lore remember` or `lore_remember`.
 
 A store that cannot be read is reported as an issue instead of being treated as empty, and a single `.lore/sync.lock` stops the watcher, a hook and the MCP server from overwriting each other's notes.
