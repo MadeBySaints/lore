@@ -117,7 +117,9 @@ The project defaults to the current directory or `$LORE_PROJECT`.
 
 [`docs/context-quality.md`](docs/context-quality.md) records what the 4k, 12k and
 24k context budgets actually kept on this project and whether the priority order
-answered three real resume questions.
+answered three real resume questions. [`docs/semantic-search.md`](docs/semantic-search.md)
+records the local embedding evaluation: keyword search stays, because embeddings
+tied BM25 and add a model download and daemon.
 
 ## Recovery
 
