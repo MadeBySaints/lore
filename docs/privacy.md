@@ -1,8 +1,9 @@
 # Cross-project memory privacy
 
 Lore keeps every folder's memory in that folder. Reading more than one project at
-once is a deliberate, local-only operation, not something the watcher or an agent
-does implicitly.
+once is deliberate and local-only: you attach each folder, and the dashboard then
+runs one independent watcher per attached project. No agent gets the whole
+portfolio implicitly, and no cross-project search runs without `--all`.
 
 ## What "attached" means
 
