@@ -50,7 +50,7 @@ func main() {
 		cmdHook(args[1:])
 	case "prompt":
 		cmdPrompt(args[1:])
-	case "remember":
+	case "remember", "note":
 		cmdRemember(args[1:])
 	case "handoff":
 		cmdHandoff(args[1:])
@@ -97,6 +97,7 @@ Usage:
   lore status [--project DIR] [--json] show what is installed
   lore sync [--project DIR] [--quiet]  refresh the memory files now
   lore remember "text" [--project DIR] record a decision in wiki.md
+  lore note "text"                     one-line shortcut for remember
   lore handoff --summary "..."          record where this session stopped
   lore forget --note "..."              remove a note (or --session ID --source NAME)
   lore export [--project DIR] [--output FILE|-]  write a portable memory archive

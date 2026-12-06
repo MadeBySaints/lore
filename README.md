@@ -94,6 +94,7 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore init [--project DIR]` | Create the memory files, hooks, MCP entry and first sync. |
 | `lore sync [--project DIR]` | Read new sessions and refresh the three files. |
 | `lore remember "text" [--project DIR]` | Record a decision in `wiki.md`. |
+| `lore note "text"` | One-line shortcut for `lore remember`; in chat, `lore_remember` does the same. |
 | `lore handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION]` | Record where this session stopped; the next session sees it first. |
 | `lore forget --note "text"` or `lore forget --session ID --source NAME` | Remove a note or tombstone a session. |
 | `lore export [--project DIR] [--output FILE]` | Write a redacted archive of notes, handoffs and session digests (`-` writes to stdout). |
