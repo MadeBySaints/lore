@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 
 function text(id, value) {
-  $(id).textContent = value || "";
+  $(id).textContent = value ?? "";
 }
 
 function setList(id, items) {

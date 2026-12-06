@@ -23,8 +23,8 @@ full dashboard.
   design.
 
 The page refreshes every 30 seconds and has a manual refresh button. It is linked
-from the dashboard's **Mobile** action. The manifest lets a browser add it to a
-home screen, but there is no service worker and no offline cache.
+from the dashboard's **Mobile** action. There is no service worker, offline
+cache or install manifest; the browser tab is the whole client.
 
 ## Why this scope
 
@@ -37,7 +37,8 @@ loopback page is the useful part without weakening the dashboard's one boundary.
 ## Privacy
 
 The mobile endpoint is generated from the same inspection the dashboard uses. It
-deliberately returns no transcript content and no project root. A health detail
-may name an unreadable store or a preserved conflict, because that is the
+deliberately returns no transcript content and no project root: a health detail
+that mentions a path under the project is rewritten to `<project>`. A detail may
+still name a preserved conflict or an external store, because that is the
 information the viewer needs to fix it; it never includes transcript text. See
 [`privacy.md`](privacy.md) for the full boundary.

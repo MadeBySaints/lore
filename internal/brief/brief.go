@@ -243,15 +243,7 @@ func Search(root, query string, limit int) string {
 			}
 		}
 	}
-	sort.SliceStable(sessions, func(a, b int) bool {
-		if sessions[a].score != sessions[b].score {
-			return sessions[a].score > sessions[b].score
-		}
-		return sessionEnd(sessions[a].session).After(sessionEnd(sessions[b].session))
-	})
-	if len(sessions) > limit {
-		sessions = sessions[:limit]
-	}
+	sessions = rankSessions(sessions, limit)
 
 	var b strings.Builder
 	for _, hit := range sessions {
@@ -277,6 +269,21 @@ func Search(root, query string, limit int) string {
 type scored struct {
 	session transcripts.Session
 	score   int
+}
+
+// rankSessions keeps project search and archive search on the same ordering:
+// score first, then the newest session.
+func rankSessions(sessions []scored, limit int) []scored {
+	sort.SliceStable(sessions, func(a, b int) bool {
+		if sessions[a].score != sessions[b].score {
+			return sessions[a].score > sessions[b].score
+		}
+		return sessionEnd(sessions[a].session).After(sessionEnd(sessions[b].session))
+	})
+	if len(sessions) > limit {
+		sessions = sessions[:limit]
+	}
+	return sessions
 }
 
 type query struct {

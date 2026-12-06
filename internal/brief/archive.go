@@ -3,7 +3,6 @@ package brief
 import (
 	"fmt"
 	"os"
-	"sort"
 	"strings"
 
 	"lore/internal/archive"
@@ -37,15 +36,7 @@ func SearchArchive(path, rawQuery string, limit int) string {
 			sessions = append(sessions, scored{session: session, score: score})
 		}
 	}
-	sort.SliceStable(sessions, func(a, b int) bool {
-		if sessions[a].score != sessions[b].score {
-			return sessions[a].score > sessions[b].score
-		}
-		return sessionEnd(sessions[a].session).After(sessionEnd(sessions[b].session))
-	})
-	if len(sessions) > limit {
-		sessions = sessions[:limit]
-	}
+	sessions = rankSessions(sessions, limit)
 	if len(sessions) == 0 {
 		return "No archived session digests matched."
 	}
