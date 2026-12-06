@@ -115,6 +115,10 @@ Every digest and every note passes a credential scrub before it is written: API 
 
 The project defaults to the current directory or `$LORE_PROJECT`.
 
+[`docs/context-quality.md`](docs/context-quality.md) records what the 4k, 12k and
+24k context budgets actually kept on this project and whether the priority order
+answered three real resume questions.
+
 ## Recovery
 
 [`docs/recovery.md`](docs/recovery.md) is the operator guide to the local state:
