@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"lore/internal/config"
 	"lore/internal/engine"
@@ -152,6 +153,48 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	}
 	if projects, _ := status["projects"].([]any); len(projects) != 1 {
 		t.Fatalf("detach dropped the project from the list: %v", status["projects"])
+	}
+}
+
+func TestHealthOfReportsActionableChecks(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	base := engine.Status{
+		Agents:    true,
+		Wiki:      true,
+		Index:     true,
+		LastSync:  now.Add(-time.Hour),
+		HandoffAt: now.Add(-48 * time.Hour),
+	}
+	if got := healthOf(base, 0, "", now); got.Level != "ok" || got.Summary != "Memory is current" {
+		t.Fatalf("healthy project = %+v", got)
+	}
+	conflicted := healthOf(base, 2, "", now)
+	if conflicted.Level != "warn" || !strings.Contains(strings.Join(conflicted.Details, " "), "2 preserved block") {
+		t.Fatalf("conflicts = %+v", conflicted)
+	}
+	failed := healthOf(base, 0, "sync.lock is held", now)
+	if failed.Level != "bad" || !strings.Contains(strings.Join(failed.Details, " "), "Sync failed") {
+		t.Fatalf("failed sync = %+v", failed)
+	}
+	stale := base
+	stale.LastSync = now.Add(-72 * time.Hour)
+	stale.HandoffAt = now.Add(-20 * 24 * time.Hour)
+	stale.CloudOnly = 2
+	stale.Issues = []string{"codex store is unreadable"}
+	got := healthOf(stale, 1, "", now)
+	if got.Level != "bad" {
+		t.Fatalf("unreadable store = %+v", got)
+	}
+	joined := strings.Join(got.Details, " ")
+	for _, want := range []string{"Could not read", "3 days ago", "20 days old", "2 Cloud chat"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("health is missing %q: %s", want, joined)
+		}
+	}
+	missing := base
+	missing.Wiki = false
+	if got := healthOf(missing, 0, "", now); got.Level != "warn" || !strings.Contains(strings.Join(got.Details, " "), "wiki.md") {
+		t.Fatalf("missing wiki = %+v", got)
 	}
 }
 

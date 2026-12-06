@@ -1,5 +1,5 @@
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const state = { status: null, file: "wiki.md", doc: "", browser: "", pick: "", portfolio: false };
+const state = { status: null, file: "wiki.md", doc: "", browser: "", pick: "", portfolio: false, healthOpen: false };
 
 async function api(path, body) {
   const options = body === undefined ? {} : {
@@ -110,6 +110,8 @@ function render() {
   }
   const status = data.status || {};
   const result = data.result || {};
+  const health = data.health || { level: "ok", summary: "Memory is current", details: [] };
+  const healthDetails = (health.details || []).map(item => '<li>' + esc(item) + '</li>').join("");
   const tabs = ["wiki.md", "index.md", "AGENTS.md"].map(name =>
     '<button class="tab' + (state.file === name ? " active" : "") + '" onclick="openProject(\'' + name + '\')">' + name + '</button>').join("");
   const banner = data.lastError ? '<div class="banner bad">' + esc(data.lastError) + '</div>' : "";
@@ -121,11 +123,14 @@ function render() {
     ? '<div class="banner bad">Could not read ' + issues.map(esc).join('<br>Could not read ') + '</div>'
     : "";
   main.innerHTML = banner + cloudNotice + issueNotice +
-    '<header><div><h1>' + esc(status.name || "Project") + '</h1><div class="path">' + esc(data.project) + '</div></div>' +
+    '<header><div><h1>' + esc(status.name || "Project") + '</h1><div class="path">' + esc(data.project) + '</div>' +
+    '<button class="health ' + esc(health.level || "ok") + '" id="healthChip" onclick="toggleHealth()" aria-expanded="' + (state.healthOpen ? "true" : "false") + '">' + esc(health.summary) + '</button></div>' +
     '<div class="actions"><button class="btn ghost" onclick="showPortfolio()">Projects</button>' +
     '<button class="btn" id="handoffOpen" onclick="openHandoff()">Handoff</button>' +
     '<button class="btn ghost" onclick="syncNow()">Sync now</button>' +
     '<button class="btn ghost" onclick="detach()">Detach</button></div></header>' +
+    '<div class="health-panel' + (state.healthOpen ? " open" : "") + '" id="healthPanel"><h3>Project health</h3>' +
+      (healthDetails ? '<ul>' + healthDetails + '</ul>' : '<p>No warnings: the memory files are present and the last sync is current.</p>') + '</div>' +
     '<div class="stats">' +
       '<div class="stat"><b>' + (status.sessions || 0) + '</b><span>Sessions</span></div>' +
       '<div class="stat"><b>' + (status.notes || 0) + '</b><span>Notes</span></div>' +
@@ -166,6 +171,15 @@ function showPortfolio() {
 function showProject() {
   state.portfolio = false;
   render();
+}
+
+function toggleHealth() {
+  const panel = document.getElementById("healthPanel");
+  const chip = document.getElementById("healthChip");
+  if (!panel) return;
+  const open = panel.classList.toggle("open");
+  state.healthOpen = open;
+  if (chip) chip.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 // renderPortfolio is the read-only overview of every attached project. It uses

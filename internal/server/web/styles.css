@@ -76,6 +76,23 @@ header .actions { margin-left: auto; display: flex; gap: 8px; flex-shrink: 0; }
 .stat span { color: var(--dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .banner { border: 1px solid var(--accent-dim); background: #221b10; color: #e8c98f; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; }
 .banner.bad { border-color: #5c2f29; background: #24140f; color: #e6a196; }
+.health {
+  margin-top: 8px; background: transparent; border: 1px solid var(--line); color: var(--dim);
+  border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11px; cursor: pointer;
+}
+.health:hover { filter: brightness(1.15); }
+.health.ok { color: var(--ok); border-color: #2d4a3a; }
+.health.warn { color: #e8c98f; border-color: var(--accent-dim); }
+.health.bad { color: #e6a196; border-color: #5c2f29; }
+.health-panel {
+  display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 15px; margin-bottom: 14px; font-size: 12.5px;
+}
+.health-panel.open { display: block; }
+.health-panel h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.health-panel ul { margin: 0; padding-left: 18px; }
+.health-panel li { margin: 3px 0; }
+.health-panel p { margin: 0; color: var(--dim); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .tabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--line); }
 .tab { background: transparent; color: var(--dim); border: 0; padding: 8px 12px; font: inherit; cursor: pointer; border-radius: 7px 7px 0 0; font-family: var(--mono); font-size: 12.5px; }
