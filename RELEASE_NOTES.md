@@ -17,15 +17,14 @@ gives each new session the handoff, decisions and code map it needs.
 ## Highlights
 
 - **A briefing instead of a log.** `wiki.md` starts with the newest handoff, then
-  decisions, then the last five outcomes. Full session digests stay searchable in
-  `.lore/journal.md`.
+  decisions, then the last five outcomes. In 1.0.1, full session digests were
+  rendered into `.lore/journal.md` and stayed searchable there.
 - **Every agent starts in the same place.** Claude Code hooks, the Freebuff MCP
-  server, and managed instruction blocks for Codex, Gemini CLI, Copilot and
-  Cursor all point at the same three files.
+  server, and managed instruction blocks for Codex, Gemini CLI and Copilot all
+  pointed at the same three files. Cursor support was removed in a later build.
 - **One reader per provider.** Claude Code, Codex, Freebuff CLI, Freebuff Desktop,
-  Aider and Gemini CLI are read with project-ownership checks. Cursor receives
-  the instruction block; its desktop store is deliberately not read because it
-  records no working directory.
+  Aider and Gemini CLI are read with project-ownership checks. Cursor was not a
+  reader; its desktop store records no working directory.
 - **A code map that stays useful.** `index.md` records package purposes, entry
   points, commands, tests, git context, layout and recent files. Recent sessions
   link to the commit that landed their files.
@@ -84,7 +83,8 @@ and Inno Setup 6.
   real store variant.** In particular, Gemini slash-command and subagent records
   should be checked against a real store before changing that reader.
 - **Cursor transcripts are not read.** Cursor's store has no working directory,
-  so ownership would be a guess. Lore still installs its rule file.
+  so ownership would be a guess. 1.0.1 also installed a Cursor rule file; later
+  builds remove that managed block during install and `doctor --fix`.
 - **A clean Windows profile is not required.** The installer upgrades the
   current per-user install in place; the clean-profile check was removed from
   the release gate after a successful in-place install. Live menu interaction is

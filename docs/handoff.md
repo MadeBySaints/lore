@@ -16,8 +16,9 @@ and points at `.lore/bin/lore` (`.lore/bin/lore.cmd` on Windows), while the
 runtime hook/MCP prompt keeps the absolute executable. `wiki.md` holds the
 newest agent handoff, `lore remember` notes, the last five outcome headlines and
 a pointer to the journal; it is capped so the file every session reads stays
-short. Full digests live in `.lore/journal.md`, which is gitignored and read by
-`lore_search` as a fallback. `index.md` holds package purposes, commands, test
+short. Digests live in `.lore/state.json`; `.lore/journal.md` is a gitignored
+rendering that retention can cap, and `lore_search` reads state, falling back to
+the journal only for projects that predate digests. `index.md` holds package purposes, commands, test
 locations, git context, layout, recent files and recent sessions. Only text
 between the markers is rewritten; missing files are created and a file without
 markers gets the block appended.

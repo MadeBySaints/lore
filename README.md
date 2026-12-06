@@ -10,7 +10,7 @@ Lore keeps a project's memory in three Markdown files and updates them quietly w
 
 Only the text between `<!-- lore:start -->` and `<!-- lore:end -->` is generated. Everything else in those files belongs to you and is never rewritten. Missing files are created; a file without markers gets the managed section appended.
 
-Full session digests live in `.lore/journal.md`. `.lore/` is gitignored, so the journal stays local while `wiki.md` stays small. `lore_search` ranks stored session digests, notes and memory lines, falling back to the journal; `lore_context mode=recent` shows the latest handoff and where the last sessions left off.
+Stored session digests live in `.lore/state.json`; `.lore/journal.md` is a local, gitignored rendering that retention can cap. `lore_search` ranks stored session digests, notes and memory lines, falling back to the journal only for projects that predate digests; `lore_context mode=recent` shows the latest handoff and where the last sessions left off.
 
 ## Design
 
@@ -104,7 +104,7 @@ copies card text into memory. See [`docs/boardhydra.md`](docs/boardhydra.md).
 
 `LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`, `LORE_FREEBUFF_DIR`, `LORE_FREEBUFF_DESKTOP_DIR` and `LORE_GEMINI_DIR` override those roots (tests use temporary ones). Files whose size and modification time have not changed are not read again. Tool-only records, injected context, command wrappers and Lore's own prompt are skipped. A digest keeps the first three prompts and the latest, the last assistant text, the model and the files touched; when the project is a git repository, recent sessions are linked to the commit that landed their files.
 
-Every digest and every note passes a credential scrub before it is written: API keys, tokens, private keys and `password=`/`token=` assignments become `[redacted]`. Digests are kept for the whole project history in `.lore/journal.md`: `wiki.md` shows the newest headlines, and `lore_search` can still find the rest.
+Every digest and every note passes a credential scrub before it is written: API keys, tokens, private keys and `password=`/`token=` assignments become `[redacted]`. Digests are kept for the whole project history in `.lore/state.json`; `.lore/journal.md` renders them (possibly capped), `wiki.md` shows the newest headlines, and `lore_search` can still find the rest.
 
 ## Commands
 
@@ -192,7 +192,7 @@ limits.
 
 ## Privacy and limits
 
-Transcripts stay where their provider wrote them; `.lore/state.json` and `.lore/journal.md` hold the digests and file stamps and are gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
+Transcripts stay where their provider wrote them; `.lore/state.json` holds the digests and file stamps and `.lore/journal.md` is its rendered view; both are gitignored. The dashboard binds `127.0.0.1` and refuses cross-origin writes.
 
 The dashboard runs one independent watcher per attached project and shows their portfolio; each watcher reads only its own project. CLI commands read one project unless a portfolio command is asked for explicitly. Cross-project search is local-only, covers attached projects, reads rendered memory rather than transcripts, and builds no shared index. The ownership, redaction and instruction boundaries are in [`docs/privacy.md`](docs/privacy.md); the team-sharing decision (committed memory or an explicit archive, never local state or transcripts) is in [`docs/team-memory.md`](docs/team-memory.md).
 

@@ -47,7 +47,8 @@ func (s *Server) handleMobilePage(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleMobile returns the latest handoff and health only. No note text, no
-// journal line, no transcript content and no project path is exposed.
+// journal line, no transcript content and no automatically inserted project
+// path is exposed. Handoff text is shown as written.
 func (s *Server) handleMobile(w http.ResponseWriter, r *http.Request) {
 	snap := s.snapshot()
 	s.mu.Lock()
@@ -94,9 +95,15 @@ func mobileHealth(health healthPayload, root string) healthPayload {
 	if root == "" {
 		return out
 	}
+	roots := []string{root}
+	if resolved, err := filepath.EvalSymlinks(root); err == nil && resolved != root {
+		roots = append(roots, resolved)
+	}
 	for i, detail := range out.Details {
-		detail = strings.ReplaceAll(detail, root, "<project>")
-		detail = strings.ReplaceAll(detail, filepath.ToSlash(root), "<project>")
+		for _, candidate := range roots {
+			detail = strings.ReplaceAll(detail, candidate, "<project>")
+			detail = strings.ReplaceAll(detail, filepath.ToSlash(candidate), "<project>")
+		}
 		out.Details[i] = detail
 	}
 	return out

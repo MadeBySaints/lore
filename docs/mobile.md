@@ -14,7 +14,8 @@ full dashboard.
 
 ## What it does not show or do
 
-- No note text, journal line, transcript content or project root.
+- No note text, journal line, transcript content or automatically inserted
+  project path.
 - No write action. It cannot add a note, save a handoff, sync, attach or detach.
 - No second listener. The page is served by the existing dashboard on
   `127.0.0.1`; it does not bind a LAN address.
@@ -37,8 +38,10 @@ loopback page is the useful part without weakening the dashboard's one boundary.
 ## Privacy
 
 The mobile endpoint is generated from the same inspection the dashboard uses. It
-deliberately returns no transcript content and no project root: a health detail
-that mentions a path under the project is rewritten to `<project>`. A detail may
-still name a preserved conflict or an external store, because that is the
-information the viewer needs to fix it; it never includes transcript text. See
-[`privacy.md`](privacy.md) for the full boundary.
+deliberately returns no transcript content and no automatically inserted project
+path: a health detail that mentions a path under the project is rewritten to
+`<project>`. A detail may still name a preserved conflict or an external store,
+because that is the information the viewer needs to fix it; it never includes
+transcript text. Handoff text is shown as written, so a path someone typed into a
+handoff appears there unchanged. See [`privacy.md`](privacy.md) for the full
+boundary.

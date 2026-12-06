@@ -3,7 +3,7 @@ Lore keeps this project's memory in these files:
 - /home/dev/demo/index.md — the code map
 - /home/dev/demo/AGENTS.md — your project instructions
 
-Read the first two before planning; they are kept short. The full session history is in /home/dev/demo/.lore/journal.md, which `lore_search` (given a topic) reads and `lore_context mode=recent` summarises.
+Read the first two before planning; they are kept short. Stored session digests are searched by `lore_search`; /home/dev/demo/.lore/journal.md is a local rendered view that retention may cap. `lore_context mode=recent` summarises where the work stopped.
 
 Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
 

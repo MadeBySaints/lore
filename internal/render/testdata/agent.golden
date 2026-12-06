@@ -6,7 +6,7 @@ Lore keeps this project's memory in these files:
 - index.md — the code map
 - AGENTS.md — your project instructions
 
-Read the first two before planning; they are kept short. The full session history is in .lore/journal.md. Use `lore context --recent` to resume work and `lore search "<topic>"` to find a past decision.
+Read the first two before planning; they are kept short. Stored session digests are searched by `lore search "<topic>"`; `.lore/journal.md` is a local rendered view that retention may cap. Use `lore context --recent` to resume work.
 
 Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
 

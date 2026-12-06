@@ -182,7 +182,7 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (D
 		Notes:    notes,
 		Sessions: wikiSessions(st.RecentSessions(maxWikiSessions)),
 		Cloud:    cloudWiki(st.Diagnostics.CloudOnly),
-		Totals: fmt.Sprintf("%d sessions · %d notes · full digests in `%s`",
+		Totals: fmt.Sprintf("%d sessions · %d notes · digests searchable; `%s` is a rendered view",
 			st.SessionCount(), len(st.Notes), bank.JournalRel),
 	}); err != nil {
 		return Docs{}, err
