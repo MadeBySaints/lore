@@ -168,14 +168,18 @@ switch does not stop the other watchers, and the portfolio view shows every
 attached project's freshness, counts, latest handoff and preserved conflicts.
 The project header's health chip opens the actionable checks: missing memory
 files, preserved conflicts, a stale sync or handoff, unreadable stores and
-Cloud-only chats. The handoff form captures the summary, next step, avoid note
-and optional board card without opening a terminal. It is five embedded files under
+Cloud-only chats. **All projects** in the sidebar returns to the portfolio, and
+**Settings** hides the expected Cloud-chat notice for this user. A
+preserved-block banner lists each copy and dismisses it after review. The handoff
+form captures the summary, next step, avoid note and optional board card without
+opening a terminal. It is five embedded files under
 `internal/server/web`: markup, the stylesheet and the script. Keep the styling
 as it is unless the task asks for a visual change; the layout is deliberate.
 Cross-origin writes are refused. The page opens in an Edge app window; `--tray`
 adds a notification-area icon (Open/Quit) so the window can be closed without
 stopping the watcher, and a second launch focuses the window that is already
-open. `/mobile` is a read-only phone-sized view of the latest handoff, health and
+open; `--project` switches that running dashboard instead of starting another
+server or tray icon. `/mobile` is a read-only phone-sized view of the latest handoff, health and
 counts on the same loopback origin; it exposes no transcript or project path and
 has no write action or sync protocol.
 

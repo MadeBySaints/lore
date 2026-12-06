@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -37,6 +38,9 @@ const portAttempts = 20
 const windowTitle = "Lore"
 
 func main() {
+	// Every entry point — CLI, hook, MCP and dashboard — renders with the same
+	// user preference, because each one is a subcommand of this binary.
+	engine.SetSuppressCloudWarnings(config.Load().SuppressCloudWarnings)
 	args := os.Args[1:]
 	if len(args) == 0 {
 		usage()
@@ -61,6 +65,8 @@ func main() {
 		cmdRetain(args[1:])
 	case "prune":
 		cmdPrune(args[1:])
+	case "conflicts":
+		cmdConflicts(args[1:])
 	case "export":
 		cmdExport(args[1:])
 	case "import":
@@ -109,6 +115,7 @@ Usage:
   lore forget --note "..."              remove a note (or --session ID --source NAME)
   lore retain [--journal-sessions N] [--journal-bytes N]  cap the journal view
   lore prune --before DATE --archive FILE  archive and remove older digests
+  lore conflicts [--show FILE] [--dismiss FILE|--dismiss-all]  review preserved blocks
   lore export [--project DIR] [--output FILE|-]  write a portable memory archive
   lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
   lore context [--recent] [--query Q]   print the prioritized memory
@@ -521,6 +528,69 @@ func parsePruneDate(value string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("invalid --before %q; use YYYY-MM-DD or an RFC3339 timestamp", value)
 }
 
+func cmdConflicts(args []string) {
+	fs := flag.NewFlagSet("conflicts", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	show := fs.String("show", "", "print one preserved block")
+	dismiss := fs.String("dismiss", "", "delete one preserved block after review")
+	dismissAll := fs.Bool("dismiss-all", false, "delete every preserved block after review")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	root := projectRoot(*project)
+	if *dismissAll {
+		count, err := engine.DismissAllConflicts(root)
+		if err != nil {
+			fatal("%v", err)
+		}
+		if *jsonOut {
+			printJSON(map[string]any{"ok": true, "dismissed": count})
+			return
+		}
+		fmt.Printf("Dismissed %d preserved block(s).\n", count)
+		return
+	}
+	conflicts, err := engine.Conflicts(root)
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *show != "" {
+		for _, conflict := range conflicts {
+			if conflict.Name == *show {
+				fmt.Print(conflict.Text)
+				if !strings.HasSuffix(conflict.Text, "\n") {
+					fmt.Println()
+				}
+				return
+			}
+		}
+		fatal("no preserved block named %s", *show)
+	}
+	if *dismiss != "" {
+		if err := engine.DismissConflict(root, *dismiss); err != nil {
+			fatal("%v", err)
+		}
+		if *jsonOut {
+			printJSON(map[string]any{"ok": true, "dismissed": *dismiss})
+			return
+		}
+		fmt.Println("Dismissed", *dismiss)
+		return
+	}
+	if *jsonOut {
+		printJSON(map[string]any{"root": root, "conflicts": conflicts})
+		return
+	}
+	if len(conflicts) == 0 {
+		fmt.Println("No preserved blocks.")
+		return
+	}
+	fmt.Printf("%d preserved block(s) in .lore/conflicts:\n", len(conflicts))
+	for _, conflict := range conflicts {
+		fmt.Printf("  %s (%d bytes)\n", conflict.Name, len(conflict.Text))
+	}
+	fmt.Println("Review with `lore conflicts --show FILE`, then remove with `lore conflicts --dismiss FILE`.")
+}
+
 func cmdExport(args []string) {
 	fs := flag.NewFlagSet("export", flag.ExitOnError)
 	project := fs.String("project", "", "project folder")
@@ -741,26 +811,35 @@ func cmdDesktop(args []string) {
 	noOpen := fs.Bool("no-open", false, "do not open a browser")
 	inTray := fs.Bool("tray", false, "keep running from the notification area")
 	fs.Parse(args)
-	// A running dashboard is reused so the shortcut focuses the same app window
-	// instead of starting a second server on the next free port.
-	if *project == "" {
-		if url := runningDashboard(*port); url != "" {
-			fmt.Println("Lore desktop is already running:", url)
-			if !*noOpen {
-				showDashboard(url)
+	root := ""
+	if *project != "" {
+		root = projectRoot(*project)
+	}
+	// A running dashboard is reused whether or not a project was named. Starting
+	// a second server would add another tray process, another window and another
+	// watcher for the same folders; a named project just switches the running
+	// dashboard instead.
+	if url := runningDashboard(*port); url != "" {
+		fmt.Println("Lore desktop is already running:", url)
+		if root != "" {
+			if err := activateDashboard(url, root); err != nil {
+				fmt.Fprintln(os.Stderr, "lore: could not switch the dashboard to", root+":", err)
 			}
-			return
 		}
+		if !*noOpen {
+			showDashboard(url)
+		}
+		return
 	}
 	dashboard := server.New()
 	defer dashboard.Close()
 	// Listen to every attached project, not only the one that opened the
 	// window. An explicit --project still becomes the active view.
 	dashboard.Resume()
-	if *project != "" {
+	if root != "" {
 		// Resume already started the watcher for a remembered project. Activate
 		// selects that watcher instead of reinstalling hooks on every launch.
-		if err := dashboard.Activate(projectRoot(*project)); err != nil {
+		if err := dashboard.Activate(root); err != nil {
 			fatal("%v", err)
 		}
 	}
@@ -813,6 +892,30 @@ func showDashboard(url string) {
 
 // runningDashboard reports the URL of a dashboard already answering on port or
 // one of its fallback ports.
+// activateDashboard switches an already-running dashboard to root. The request
+// is loopback-only and carries no credentials; the server validates the folder.
+func activateDashboard(baseURL, root string) error {
+	body, err := json.Marshal(map[string]string{"path": root})
+	if err != nil {
+		return err
+	}
+	client := http.Client{Timeout: 3 * time.Second}
+	response, err := client.Post(baseURL+"/api/project", "application/json", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(io.LimitReader(response.Body, 512))
+		message := strings.TrimSpace(string(raw))
+		if message == "" {
+			message = response.Status
+		}
+		return fmt.Errorf("%s", message)
+	}
+	return nil
+}
+
 func runningDashboard(port int) string {
 	client := http.Client{Timeout: 400 * time.Millisecond}
 	for offset := 0; offset < portAttempts; offset++ {
@@ -850,7 +953,7 @@ func cmdStatus(args []string) {
 	if status.Handoff != "" {
 		fmt.Printf("Handoff:    %s · %s\n", status.HandoffAt.Format("2 Jan 2006 15:04"), status.Handoff)
 	}
-	if status.CloudOnly > 0 {
+	if status.CloudOnly > 0 && !engine.SuppressCloudWarnings() {
 		fmt.Printf("Cloud only: %d chat(s) with no local transcript\n", status.CloudOnly)
 	}
 	if status.ConflictCount > 0 {

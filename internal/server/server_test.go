@@ -198,14 +198,14 @@ func TestHealthOfReportsActionableChecks(t *testing.T) {
 		LastSync:  now.Add(-time.Hour),
 		HandoffAt: now.Add(-48 * time.Hour),
 	}
-	if got := healthOf(base, 0, "", now); got.Level != "ok" || got.Summary != "Memory is current" {
+	if got := healthOf(base, 0, "", now, false); got.Level != "ok" || got.Summary != "Memory is current" {
 		t.Fatalf("healthy project = %+v", got)
 	}
-	conflicted := healthOf(base, 2, "", now)
+	conflicted := healthOf(base, 2, "", now, false)
 	if conflicted.Level != "warn" || !strings.Contains(strings.Join(conflicted.Details, " "), "2 preserved block") {
 		t.Fatalf("conflicts = %+v", conflicted)
 	}
-	failed := healthOf(base, 0, "sync.lock is held", now)
+	failed := healthOf(base, 0, "sync.lock is held", now, false)
 	if failed.Level != "bad" || !strings.Contains(strings.Join(failed.Details, " "), "Sync failed") {
 		t.Fatalf("failed sync = %+v", failed)
 	}
@@ -214,7 +214,7 @@ func TestHealthOfReportsActionableChecks(t *testing.T) {
 	stale.HandoffAt = now.Add(-20 * 24 * time.Hour)
 	stale.CloudOnly = 2
 	stale.Issues = []string{"codex store is unreadable"}
-	got := healthOf(stale, 1, "", now)
+	got := healthOf(stale, 1, "", now, false)
 	if got.Level != "bad" {
 		t.Fatalf("unreadable store = %+v", got)
 	}
@@ -224,19 +224,118 @@ func TestHealthOfReportsActionableChecks(t *testing.T) {
 			t.Fatalf("health is missing %q: %s", want, joined)
 		}
 	}
+	suppressed := healthOf(stale, 1, "", now, true)
+	if strings.Contains(strings.Join(suppressed.Details, " "), "Cloud chat") {
+		t.Fatalf("a suppressed Cloud notice was still reported: %+v", suppressed)
+	}
 	missing := base
 	missing.Wiki = false
-	if got := healthOf(missing, 0, "", now); got.Level != "warn" || !strings.Contains(strings.Join(got.Details, " "), "wiki.md") {
+	if got := healthOf(missing, 0, "", now, false); got.Level != "warn" || !strings.Contains(strings.Join(got.Details, " "), "wiki.md") {
 		t.Fatalf("missing wiki = %+v", got)
 	}
 	preserved := base
 	preserved.Conflicts = []string{"wiki.md was edited outside Lore; the previous block was saved to .lore/conflicts/wiki.md.x.md"}
-	got = healthOf(preserved, 1, "", now)
+	got = healthOf(preserved, 1, "", now, false)
 	if got.Level != "warn" || strings.Contains(strings.Join(got.Details, " "), "Could not read") {
 		t.Fatalf("a preserved block was treated as unreadable: %+v", got)
 	}
 	if len(got.Details) != 1 {
 		t.Fatalf("a preserved block was counted twice: %+v", got.Details)
+	}
+}
+
+func TestSettingsSuppressCloudWarnings(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	defer engine.SetSuppressCloudWarnings(false)
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+	if attach := postJSON(t, server.URL+"/api/project", map[string]string{"path": root}); attach["ok"] != true {
+		t.Fatalf("attach failed: %v", attach)
+	}
+
+	saved := postJSON(t, server.URL+"/api/settings", map[string]any{"suppressCloudWarnings": true})
+	if saved["ok"] != true {
+		t.Fatalf("settings save failed: %v", saved)
+	}
+	status := getJSON(t, server.URL+"/api/status")
+	settings, _ := status["settings"].(map[string]any)
+	if settings["suppressCloudWarnings"] != true {
+		t.Fatalf("status does not report the saved setting: %v", status)
+	}
+	if !config.Load().SuppressCloudWarnings || !engine.SuppressCloudWarnings() {
+		t.Fatal("the preference was not persisted or applied")
+	}
+
+	if saved := postJSON(t, server.URL+"/api/settings", map[string]any{"suppressCloudWarnings": false}); saved["ok"] != true {
+		t.Fatalf("settings reset failed: %v", saved)
+	}
+	if config.Load().SuppressCloudWarnings || engine.SuppressCloudWarnings() {
+		t.Fatal("turning the preference off did not persist")
+	}
+}
+
+func TestDashboardReviewsPreservedBlocks(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+	if attach := postJSON(t, server.URL+"/api/project", map[string]string{"path": root}); attach["ok"] != true {
+		t.Fatalf("attach failed: %v", attach)
+	}
+
+	dir := filepath.Join(root, ".lore", "conflicts")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	name := "wiki.md.2026-12-01.md"
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("# preserved block\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	list := getJSON(t, server.URL+"/api/conflicts")
+	entries, _ := list["conflicts"].([]any)
+	if len(entries) != 1 {
+		t.Fatalf("conflicts = %v", list)
+	}
+	entry, _ := entries[0].(map[string]any)
+	if entry["name"] != name || !strings.Contains(entry["text"].(string), "preserved block") {
+		t.Fatalf("conflict entry = %v", entry)
+	}
+
+	if rejected := postJSON(t, server.URL+"/api/conflicts", map[string]any{"name": "../wiki.md.2026-12-01.md"}); rejected["error"] == nil {
+		t.Fatalf("a path outside .lore/conflicts was accepted: %v", rejected)
+	}
+	dismissed := postJSON(t, server.URL+"/api/conflicts", map[string]any{"name": name})
+	if dismissed["ok"] != true {
+		t.Fatalf("dismiss failed: %v", dismissed)
+	}
+	if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+		t.Fatalf("the preserved block was not removed: %v", err)
+	}
+	count, _ := dismissed["status"].(map[string]any)["status"].(map[string]any)["conflictCount"].(float64)
+	if count != 0 {
+		t.Fatalf("status still reports %v conflicts", count)
 	}
 }
 

@@ -201,6 +201,29 @@ func TestJournalRetentionShortensOnlyTheView(t *testing.T) {
 	}
 }
 
+func TestBankCanSuppressCloudChatNotices(t *testing.T) {
+	st, snap, now := sample()
+	visible, err := Bank("/home/dev/demo", st, snap, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"wiki": visible.Wiki, "index": visible.Index} {
+		if !strings.Contains(body, "Freebuff Cloud") {
+			t.Fatalf("%s does not explain the Cloud chats:\n%s", name, body)
+		}
+	}
+
+	hidden, err := BankWithOptions("/home/dev/demo", st, snap, now, Options{SuppressCloudWarnings: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"wiki": hidden.Wiki, "index": hidden.Index} {
+		if strings.Contains(body, "Freebuff Cloud") {
+			t.Fatalf("%s still shows the suppressed Cloud notice:\n%s", name, body)
+		}
+	}
+}
+
 func TestCommittedDocumentsRedactPackageCommitAndBranchSecrets(t *testing.T) {
 	token := "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
 	st := &state.State{Version: state.Version, Sessions: []transcripts.Session{{

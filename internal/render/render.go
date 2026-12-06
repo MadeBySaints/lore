@@ -159,11 +159,26 @@ func HandoffBlock(h *state.Handoff) string {
 	return strings.Join(lines, "\n")
 }
 
-// Bank renders every generated document for one project. The managed AGENTS.md
-// block uses the stable `lore` command, not this machine's executable path: the
-// block is committed and must stay meaningful after a clone or a rebuild. The
-// runtime hook and MCP prompt carry the absolute path instead.
+// Options carries user preferences that change generated prose but are not
+// part of a project's stored state.
+type Options struct {
+	// SuppressCloudWarnings omits the notice that Freebuff Cloud chats have
+	// no local transcript. The chats are still counted in state; only the
+	// repeated explanation is dropped.
+	SuppressCloudWarnings bool
+}
+
+// Bank renders every generated document for one project with the default
+// options. The managed AGENTS.md block uses the stable `lore` command, not this
+// machine's executable path: the block is committed and must stay meaningful
+// after a clone or a rebuild. The runtime hook and MCP prompt carry the absolute
+// path instead.
 func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (Docs, error) {
+	return BankWithOptions(root, st, snap, now, Options{})
+}
+
+// BankWithOptions is Bank for a process that carries user preferences.
+func BankWithOptions(root string, st *state.State, snap project.Snapshot, now time.Time, opts Options) (Docs, error) {
 	notes, _ := notesBlock(st.Notes)
 	docs := Docs{}
 	var err error
@@ -181,7 +196,7 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (D
 		Handoff:  HandoffBlock(st.LatestHandoff()),
 		Notes:    notes,
 		Sessions: wikiSessions(st.RecentSessions(maxWikiSessions)),
-		Cloud:    cloudWiki(st.Diagnostics.CloudOnly),
+		Cloud:    cloudWiki(st.Diagnostics.CloudOnly, opts.SuppressCloudWarnings),
 		Totals: fmt.Sprintf("%d sessions · %d notes · digests searchable; `%s` is a rendered view",
 			st.SessionCount(), len(st.Notes), bank.JournalRel),
 	}); err != nil {
@@ -199,7 +214,7 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (D
 		Languages: indexLanguages(snap),
 		Layout:    indexLayout(snap),
 		Changed:   indexChanged(snap, now),
-		Sessions:  indexSessions(st),
+		Sessions:  indexSessions(st, opts.SuppressCloudWarnings),
 	}); err != nil {
 		return Docs{}, err
 	}
@@ -347,8 +362,8 @@ func clipRunes(text string, max int) string {
 	return strings.TrimSpace(string(runes[:max-1])) + "…"
 }
 
-func cloudWiki(count int) string {
-	if count == 0 {
+func cloudWiki(count int, suppress bool) string {
+	if count == 0 || suppress {
 		return ""
 	}
 	return fmt.Sprintf("_%d chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats Lore should keep._", count)
@@ -471,7 +486,7 @@ func indexChanged(snap project.Snapshot, now time.Time) string {
 	return strings.Join(lines, "\n")
 }
 
-func indexSessions(st *state.State) string {
+func indexSessions(st *state.State, suppressCloud bool) string {
 	sessions := st.RecentSessions(10)
 	lines := make([]string, 0, len(sessions)+1)
 	if len(sessions) == 0 {
@@ -488,7 +503,7 @@ func indexSessions(st *state.State) string {
 		}
 		lines = append(lines, fmt.Sprintf("- %s · %s · %s", label, safeText(session.Source), sessionTitle(session)))
 	}
-	if st.Diagnostics.CloudOnly > 0 {
+	if st.Diagnostics.CloudOnly > 0 && !suppressCloud {
 		lines = append(lines, fmt.Sprintf("- %d chat(s) ran in Freebuff Cloud and have no local transcript.", st.Diagnostics.CloudOnly))
 	}
 	return strings.Join(lines, "\n")

@@ -43,10 +43,13 @@ type Server struct {
 	errors   map[string]string
 }
 
-// New creates a dashboard server.
+// New creates a dashboard server and applies this user's display settings to
+// the documents it generates.
 func New() *Server {
+	cfg := config.Load()
+	engine.SetSuppressCloudWarnings(cfg.SuppressCloudWarnings)
 	return &Server{
-		cfg:      config.Load(),
+		cfg:      cfg,
 		watchers: map[string]chan struct{}{},
 		results:  map[string]engine.Result{},
 		errors:   map[string]string{},
@@ -260,6 +263,10 @@ type healthPayload struct {
 	Details []string `json:"details,omitempty"`
 }
 
+type settingsPayload struct {
+	SuppressCloudWarnings bool `json:"suppressCloudWarnings"`
+}
+
 type statusPayload struct {
 	Project       string           `json:"project"`
 	Attached      bool             `json:"attached"`
@@ -271,12 +278,14 @@ type statusPayload struct {
 	Projects      []config.Project `json:"projects"`
 	Portfolio     []projectStatus  `json:"portfolio"`
 	Health        healthPayload    `json:"health"`
+	Settings      settingsPayload  `json:"settings"`
 }
 
 // healthOf checks the things a person can act on: unreadable stores, a failed
 // sync, missing memory files, preserved conflicts, a stale sync and a stale
-// handoff. It never turns a warning into a failure.
-func healthOf(status engine.Status, conflicts int, lastError string, now time.Time) healthPayload {
+// handoff. It never turns a warning into a failure. suppressCloud omits the
+// expected Cloud-chat notice when the user has asked not to see it.
+func healthOf(status engine.Status, conflicts int, lastError string, now time.Time, suppressCloud bool) healthPayload {
 	var bad, warn []string
 	if lastError != "" {
 		bad = append(bad, "Sync failed: "+lastError)
@@ -317,7 +326,7 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 			warn = append(warn, fmt.Sprintf("Latest handoff is %d days old.", int(age.Hours()/24)))
 		}
 	}
-	if status.CloudOnly > 0 {
+	if status.CloudOnly > 0 && !suppressCloud {
 		warn = append(warn, fmt.Sprintf("%d Cloud chat(s) have no local transcript.", status.CloudOnly))
 	}
 	health := healthPayload{Level: "ok", Summary: "Memory is current"}
@@ -352,6 +361,7 @@ func (s *Server) snapshot() statusPayload {
 		LastError:     s.lastErr,
 		Result:        s.last,
 		Projects:      append([]config.Project{}, s.cfg.Projects...),
+		Settings:      settingsPayload{SuppressCloudWarnings: s.cfg.SuppressCloudWarnings},
 	}
 	root := s.root
 	s.mu.Unlock()
@@ -363,7 +373,7 @@ func (s *Server) snapshot() statusPayload {
 			// not synced: the memory is unreadable and every write will fail.
 			p.Health = healthPayload{Level: "bad", Summary: "Memory cannot be read", Details: []string{inspectErr.Error()}}
 		} else {
-			p.Health = healthOf(status, status.ConflictCount, p.LastError, time.Now())
+			p.Health = healthOf(status, status.ConflictCount, p.LastError, time.Now(), p.Settings.SuppressCloudWarnings)
 		}
 	}
 	p.Portfolio = make([]projectStatus, 0, len(p.Projects))
@@ -403,6 +413,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/note", s.handleNote)
 	mux.HandleFunc("/api/handoff", s.handleHandoff)
 	mux.HandleFunc("/api/file", s.handleFile)
+	mux.HandleFunc("/api/settings", s.handleSettings)
+	mux.HandleFunc("/api/conflicts", s.handleConflicts)
 	mux.Handle("/mobile", noStore(http.HandlerFunc(s.handleMobilePage)))
 	mux.Handle("/api/mobile", noStore(http.HandlerFunc(s.handleMobile)))
 	return loopback(mux)
@@ -633,6 +645,91 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"name": name, "text": text})
+}
+
+// handleSettings saves the dashboard's user preferences. The Cloud-chat notice
+// is expected for Freebuff Desktop users, so hiding it is a preference rather
+// than a fault being ignored.
+func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		SuppressCloudWarnings *bool `json:"suppressCloudWarnings"`
+	}
+	if err := decode(r, &body); err != nil || body.SuppressCloudWarnings == nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	s.cfg.SuppressCloudWarnings = *body.SuppressCloudWarnings
+	root := s.root
+	saveErr := s.cfg.Save()
+	s.mu.Unlock()
+	if saveErr != nil {
+		writeJSONError(w, http.StatusInternalServerError, "could not save settings: "+saveErr.Error())
+		return
+	}
+	engine.SetSuppressCloudWarnings(*body.SuppressCloudWarnings)
+	// Regenerate the active project now so its wiki.md agrees with the setting;
+	// every other watcher picks it up on its next tick.
+	if root != "" {
+		result, err := engine.Sync(root, time.Now())
+		s.mu.Lock()
+		switch {
+		case err != nil:
+			s.lastErr = err.Error()
+		case !result.Skipped:
+			s.last = result
+			s.results[root] = result
+			s.lastErr = ""
+			delete(s.errors, root)
+		}
+		s.mu.Unlock()
+	}
+	writeJSON(w, map[string]any{
+		"ok":       true,
+		"settings": settingsPayload{SuppressCloudWarnings: *body.SuppressCloudWarnings},
+		"status":   s.snapshot(),
+	})
+}
+
+// handleConflicts lists the preserved managed blocks and dismisses one after the
+// user has reviewed it. Dismissing deletes the copy in .lore/conflicts; nothing
+// in the memory bank changes.
+func (s *Server) handleConflicts(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	root := s.root
+	s.mu.Unlock()
+	if root == "" {
+		http.Error(w, "no project attached", http.StatusConflict)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		conflicts, err := engine.Conflicts(root)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"conflicts": conflicts})
+	case http.MethodPost:
+		var body struct {
+			Name string `json:"name"`
+		}
+		if err := decode(r, &body); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if err := engine.DismissConflict(root, body.Name); err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "status": s.snapshot()})
+	default:
+		http.Error(w, "GET or POST only", http.StatusMethodNotAllowed)
+	}
 }
 
 func decode(r *http.Request, target any) error {

@@ -94,9 +94,12 @@ outside Lore, the next sync:
 3. replaces the block with the newly rendered one.
 
 Nothing is silently discarded. To resolve a conflict, read the copy and move
-anything you want to keep **outside** the markers (or into a note/handoff), then
-run `lore sync`. `lore doctor` reports remaining conflict files as a warning;
-remove them only after you have reviewed them. If the file was edited by a merge
+anything you want to keep **outside** the markers (or into a note/handoff). Then
+retire the copy: the dashboard's preserved-block banner opens each file with a
+**Dismiss** action, or use `lore conflicts --show FILE` and
+`lore conflicts --dismiss FILE` (`--dismiss-all` clears the folder). Deleting the
+copy is what retires the warning; `lore sync` never removes `.lore/conflicts` on
+its own, and `lore doctor` reports the copies that remain. If the file was edited by a merge
 or a different line ending, check the copy before assuming the generated text
 was wrong: lore treats CRLF and LF as the same block.
 

@@ -423,6 +423,13 @@ func TestInspectClassifiesALegacyConflictIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Older state recorded the conflict only in Issues, with the copy on disk.
+	if err := os.MkdirAll(filepath.Join(root, ".lore", "conflicts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".lore", "conflicts", "wiki.md.x.md"), []byte("old block\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	st.Diagnostics.Issues = append(st.Diagnostics.Issues, "wiki.md was edited outside Lore; the previous block was saved to .lore/conflicts/wiki.md.x.md")
 	if err := st.Save(root); err != nil {
 		t.Fatal(err)

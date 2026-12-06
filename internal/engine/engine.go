@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"lore/internal/archive"
@@ -244,7 +245,9 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	if snapErr != nil {
 		return result, snapErr
 	}
-	docs, err := render.Bank(root, st, snap, now)
+	docs, err := render.BankWithOptions(root, st, snap, now, render.Options{
+		SuppressCloudWarnings: SuppressCloudWarnings(),
+	})
 	if err != nil {
 		return result, err
 	}
@@ -618,6 +621,17 @@ func Forget(root, source, id, note string, now time.Time) (Result, int, error) {
 	return result, removed, err
 }
 
+// suppressCloudWarnings is the process-wide copy of the user's setting. main
+// and the dashboard set it from config once; tests keep the zero value.
+var suppressCloudWarnings atomic.Bool
+
+// SetSuppressCloudWarnings applies the user's Cloud-notice preference to every
+// document this process generates.
+func SetSuppressCloudWarnings(value bool) { suppressCloudWarnings.Store(value) }
+
+// SuppressCloudWarnings reports the current preference.
+func SuppressCloudWarnings() bool { return suppressCloudWarnings.Load() }
+
 // Inspect reads the current memory bank without syncing.
 func Inspect(root string) (Status, error) {
 	resolved, err := bank.Resolve(root)
@@ -643,13 +657,21 @@ func Inspect(root string) (Status, error) {
 	status.Notes = len(st.Notes)
 	status.LastSync = st.LastSync
 	status.CloudOnly = st.Diagnostics.CloudOnly
-	status.Conflicts = append(status.Conflicts, st.Diagnostics.Conflicts...)
+	for _, conflict := range st.Diagnostics.Conflicts {
+		// A preserved block that was already reviewed and dismissed must stop
+		// being reported even before the next sync rewrites diagnostics.
+		if preservedBlockExists(root, conflict) {
+			status.Conflicts = append(status.Conflicts, conflict)
+		}
+	}
 	for _, issue := range st.Diagnostics.Issues {
 		// States written before the split put preserved blocks in Issues. A
 		// conflict is not an unreadable store, so classify it once here for
 		// every reader instead of asking each output to filter the text.
 		if strings.Contains(issue, "was edited outside Lore") {
-			status.Conflicts = append(status.Conflicts, issue)
+			if preservedBlockExists(root, issue) {
+				status.Conflicts = append(status.Conflicts, issue)
+			}
 			continue
 		}
 		status.Issues = append(status.Issues, issue)

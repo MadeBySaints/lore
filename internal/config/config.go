@@ -18,6 +18,10 @@ type Project struct {
 // Config is stored outside the project so it is not part of its history.
 type Config struct {
 	Projects []Project `json:"projects"`
+	// SuppressCloudWarnings hides the notices about Freebuff Cloud chats that
+	// have no local transcript. They are expected, not a fault, so a user who
+	// knows that can stop being told on every project.
+	SuppressCloudWarnings bool `json:"suppressCloudWarnings,omitempty"`
 }
 
 // Dir is Lore's per-user configuration directory.

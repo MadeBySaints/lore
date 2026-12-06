@@ -115,17 +115,22 @@ function render() {
   const tabs = ["wiki.md", "index.md", "AGENTS.md"].map(name =>
     '<button class="tab' + (state.file === name ? " active" : "") + '" onclick="openProject(\'' + name + '\')">' + name + '</button>').join("");
   const banner = data.lastError ? '<div class="banner bad">' + esc(data.lastError) + '</div>' : "";
-  const cloudNotice = status.cloudOnly
+  const suppressCloud = !!(data.settings && data.settings.suppressCloudWarnings);
+  const cloudNotice = status.cloudOnly && !suppressCloud
     ? '<div class="banner">' + status.cloudOnly + ' chat(s) ran in Freebuff Cloud and have no local transcript. Use a local/BYOK model for chats Lore should keep.</div>'
+    : "";
+  const conflictNotice = status.conflictCount
+    ? '<div class="banner">' + status.conflictCount + ' preserved block(s) need review. <button class="btn ghost" onclick="openConflicts()">Review</button></div>'
     : "";
   const issues = status.issues || [];
   const issueNotice = issues.length
     ? '<div class="banner bad">Could not read ' + issues.map(esc).join('<br>Could not read ') + '</div>'
     : "";
-  main.innerHTML = banner + cloudNotice + issueNotice +
+  main.innerHTML = banner + cloudNotice + conflictNotice + issueNotice +
     '<header><div><h1>' + esc(status.name || "Project") + '</h1><div class="path">' + esc(data.project) + '</div>' +
     '<button class="health ' + esc(health.level || "ok") + '" id="healthChip" onclick="toggleHealth()" aria-expanded="' + (state.healthOpen ? "true" : "false") + '">' + esc(health.summary) + '</button></div>' +
-    '<div class="actions"><button class="btn ghost" onclick="showPortfolio()">Projects</button>' +
+    '<div class="actions"><button class="btn ghost" onclick="showPortfolio()">All projects</button>' +
+    '<button class="btn ghost" onclick="openSettings()">Settings</button>' +
     '<a class="btn ghost" href="/mobile" target="_blank" rel="noreferrer">Mobile</a>' +
     '<button class="btn" id="handoffOpen" onclick="openHandoff()">Handoff</button>' +
     '<button class="btn ghost" onclick="syncNow()">Sync now</button>' +
@@ -172,6 +177,52 @@ function showPortfolio() {
 function showProject() {
   state.portfolio = false;
   render();
+}
+
+function openSettings() {
+  const settings = (state.status && state.status.settings) || {};
+  document.getElementById("suppressCloud").checked = !!settings.suppressCloudWarnings;
+  document.getElementById("settings").classList.add("open");
+}
+
+function closeSettings() {
+  document.getElementById("settings").classList.remove("open");
+}
+
+async function saveSettings() {
+  const data = await api("/api/settings", {
+    suppressCloudWarnings: document.getElementById("suppressCloud").checked
+  });
+  if (data.error) { alert(data.error); return; }
+  closeSettings();
+  await refresh();
+  if (state.file) await openProject(state.file);
+}
+
+async function openConflicts() {
+  document.getElementById("conflicts").classList.add("open");
+  const list = document.getElementById("conflictList");
+  list.innerHTML = '<p class="hint">Loading…</p>';
+  const data = await api("/api/conflicts");
+  if (data.error) { list.innerHTML = '<p class="hint">' + esc(data.error) + '</p>'; return; }
+  const conflicts = data.conflicts || [];
+  list.innerHTML = conflicts.length ? conflicts.map(c =>
+    '<div class="conflict"><div class="chead"><b>' + esc(c.name) + '</b>' +
+    '<button class="btn ghost" onclick="dismissConflict(' + JSON.stringify(c.name).replace(/"/g, "&quot;") + ')">Dismiss</button></div>' +
+    '<pre>' + esc(c.text) + '</pre></div>').join("") : '<p class="hint">No preserved blocks.</p>';
+}
+
+function closeConflicts() {
+  document.getElementById("conflicts").classList.remove("open");
+}
+
+async function dismissConflict(name) {
+  if (!confirm("Delete " + name + "?\n\nMove anything worth keeping into your notes first.")) return;
+  const data = await api("/api/conflicts", { name });
+  if (data.error) { alert(data.error); return; }
+  await refresh();
+  const remaining = state.status && state.status.status ? state.status.status.conflictCount : 0;
+  if (!remaining) closeConflicts(); else await openConflicts();
 }
 
 function toggleHealth() {
@@ -277,6 +328,8 @@ async function saveHandoff() {
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
   if (document.getElementById("handoff").classList.contains("open")) closeHandoff();
+  else if (document.getElementById("settings").classList.contains("open")) closeSettings();
+  else if (document.getElementById("conflicts").classList.contains("open")) closeConflicts();
   else if (document.getElementById("picker").classList.contains("open")) closePicker();
 });
 

@@ -11,12 +11,14 @@
 <div id="app">
   <aside>
     <div class="brand"><b>Lore</b><span>memory</span></div>
+    <button class="btn ghost nav" onclick="showPortfolio()">All projects</button>
     <div>
       <div class="label">Projects</div>
       <div class="projects" id="projects"></div>
     </div>
     <button class="btn ghost" onclick="openPicker()">Choose a folder…</button>
     <div class="spacer"></div>
+    <button class="btn ghost" onclick="openSettings()">Settings</button>
     <div class="hint">Lore watches every attached folder and keeps each project's AGENTS.md, wiki.md and index.md current. Agents get the prompt from these files and from Lore's hook.</div>
   </aside>
   <main id="main"></main>
@@ -51,6 +53,31 @@
       <span class="grow hint">Stored in wiki.md and AGENTS.md.</span>
       <button class="btn" id="handoffSave" onclick="saveHandoff()">Save handoff</button>
     </footer>
+  </div>
+</div>
+
+<div class="modal" id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="sheet">
+    <header><h2 id="settingsTitle">Settings</h2><button class="btn ghost" style="margin-left:auto" onclick="closeSettings()">Close</button></header>
+    <div class="settings-form">
+      <label class="switch-row">
+        <input type="checkbox" id="suppressCloud">
+        <span><b>Hide cloud chat notices</b>
+          <small>Freebuff Cloud chats have no local transcript, so Lore cannot read them. Hide that notice when it is expected.</small></span>
+      </label>
+    </div>
+    <footer>
+      <span class="grow hint">Saved for this user, across projects.</span>
+      <button class="btn" onclick="saveSettings()">Save</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal" id="conflicts" role="dialog" aria-modal="true" aria-labelledby="conflictsTitle">
+  <div class="sheet">
+    <header><h2 id="conflictsTitle">Preserved blocks</h2><button class="btn ghost" style="margin-left:auto" onclick="closeConflicts()">Close</button></header>
+    <div class="conflict-list" id="conflictList"></div>
+    <footer><span class="grow hint">Lore kept these blocks because they were edited outside its markers. Move anything worth keeping into your own notes, then dismiss the copy.</span></footer>
   </div>
 </div>
 
