@@ -22,7 +22,7 @@ import (
 
 // Version is the schema this build writes. Changing the shape of State means
 // bumping it and adding the conversion to migrate.
-const Version = 2
+const Version = 3
 
 // HandoffLimit is the number of briefings kept in state. The limit belongs to
 // state, not to an individual writer, so imports and normal handoffs cannot
@@ -61,6 +61,30 @@ type Forgotten struct {
 	At     time.Time `json:"at"`
 }
 
+// Retention is a deliberate cap on the rendered journal. It never drops a
+// stored digest: state stays complete and searchable, and only the journal
+// view is shortened. Zero means unlimited.
+type Retention struct {
+	JournalSessions int `json:"journalSessions,omitempty"`
+	JournalBytes    int `json:"journalBytes,omitempty"`
+}
+
+// Validate rejects a policy that cannot be rendered sensibly. A byte cap below
+// 4 KiB would hide even the first digest, so it is refused rather than applied
+// as a surprise empty journal.
+func (r Retention) Validate() error {
+	if r.JournalSessions < 0 {
+		return fmt.Errorf("journal session cap cannot be negative")
+	}
+	if r.JournalBytes < 0 {
+		return fmt.Errorf("journal byte cap cannot be negative")
+	}
+	if r.JournalBytes > 0 && r.JournalBytes < 4096 {
+		return fmt.Errorf("journal byte cap must be 0 (unlimited) or at least 4096")
+	}
+	return nil
+}
+
 // State is persisted in <root>/.lore/state.json.
 type State struct {
 	Version     int                          `json:"version"`
@@ -79,6 +103,8 @@ type State struct {
 	// CommitScan is when git was last asked to link sessions to commits, so a
 	// busy watcher does not run git log on every tick.
 	CommitScan time.Time `json:"commitScan,omitempty"`
+	// Retention is the project's explicit journal policy.
+	Retention Retention `json:"retention,omitempty"`
 
 	// needsBackup is set when Load had to migrate an older file, so Save keeps
 	// the original once before replacing it. It is not persisted.
@@ -138,6 +164,9 @@ func (s *State) migrate(from int) {
 		// Schema 2 adds handoffs, forget tombstones and managed-block hashes;
 		// empty values are the correct defaults, and existing notes and
 		// sessions carry over unchanged.
+	case from < 3:
+		// Schema 3 adds an optional journal retention policy. The zero value
+		// is unlimited, which is what every older project had.
 	}
 }
 

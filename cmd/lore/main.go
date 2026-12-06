@@ -57,6 +57,10 @@ func main() {
 		cmdHandoff(args[1:])
 	case "forget":
 		cmdForget(args[1:])
+	case "retain":
+		cmdRetain(args[1:])
+	case "prune":
+		cmdPrune(args[1:])
 	case "export":
 		cmdExport(args[1:])
 	case "import":
@@ -103,6 +107,8 @@ Usage:
   lore note "text"                     one-line shortcut for remember
   lore handoff --summary "..."          record where this session stopped
   lore forget --note "..."              remove a note (or --session ID --source NAME)
+  lore retain [--journal-sessions N] [--journal-bytes N]  cap the journal view
+  lore prune --before DATE --archive FILE  archive and remove older digests
   lore export [--project DIR] [--output FILE|-]  write a portable memory archive
   lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
   lore context [--recent] [--query Q]   print the prioritized memory
@@ -394,6 +400,118 @@ func cmdForget(args []string) {
 		return
 	}
 	fmt.Printf("Forgot %d record(s); %d sessions and %d notes remain.\n", removed, result.Sessions, result.Notes)
+}
+
+func cmdRetain(args []string) {
+	fs := flag.NewFlagSet("retain", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	sessions := fs.Int("journal-sessions", -1, "show only the newest N sessions in the journal (0 = unlimited)")
+	bytes := fs.Int("journal-bytes", -1, "cap the journal at N bytes (0 = unlimited, minimum 4096)")
+	clear := fs.Bool("clear", false, "remove the journal policy")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	root := projectRoot(*project)
+	if !*clear && *sessions < 0 && *bytes < 0 {
+		retention, err := engine.ReadRetention(root)
+		if err != nil {
+			fatal("%v", err)
+		}
+		if *jsonOut {
+			printJSON(map[string]any{"retention": retention})
+			return
+		}
+		printRetention(retention)
+		return
+	}
+	retention, err := engine.ReadRetention(root)
+	if err != nil {
+		fatal("%v", err)
+	}
+	if *clear {
+		retention = state.Retention{}
+	}
+	if *sessions >= 0 {
+		retention.JournalSessions = *sessions
+	}
+	if *bytes >= 0 {
+		retention.JournalBytes = *bytes
+	}
+	retention, result, err := engine.SetRetention(root, retention, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	warnWebhook(result)
+	if *jsonOut {
+		printJSON(map[string]any{"ok": true, "retention": retention, "result": result})
+		return
+	}
+	printRetention(retention)
+}
+
+func printRetention(retention state.Retention) {
+	if retention.JournalSessions == 0 && retention.JournalBytes == 0 {
+		fmt.Println("Journal: unlimited.")
+		return
+	}
+	parts := make([]string, 0, 2)
+	if retention.JournalSessions > 0 {
+		parts = append(parts, fmt.Sprintf("newest %d sessions", retention.JournalSessions))
+	} else {
+		parts = append(parts, "all sessions")
+	}
+	if retention.JournalBytes > 0 {
+		parts = append(parts, fmt.Sprintf("at most %d bytes", retention.JournalBytes))
+	} else {
+		parts = append(parts, "no byte cap")
+	}
+	fmt.Printf("Journal: %s. Stored digests remain searchable.\n", strings.Join(parts, ", "))
+}
+
+func cmdPrune(args []string) {
+	fs := flag.NewFlagSet("prune", flag.ExitOnError)
+	project := fs.String("project", "", "project folder")
+	beforeFlag := fs.String("before", "", "archive and remove sessions that ended before this date (YYYY-MM-DD)")
+	archivePath := fs.String("archive", "", "file to receive the archived digests; required unless --dry-run")
+	dryRun := fs.Bool("dry-run", false, "report what would be archived without writing")
+	jsonOut := fs.Bool("json", false, "print JSON")
+	fs.Parse(args)
+	root := projectRoot(*project)
+	before, err := parsePruneDate(*beforeFlag)
+	if err != nil {
+		fatal("%v", err)
+	}
+	if !*dryRun && strings.TrimSpace(*archivePath) == "" {
+		fatal("prune needs --archive FILE so every removed digest has a copy")
+	}
+	result, err := engine.Prune(root, before, *archivePath, *dryRun, time.Now())
+	if err != nil {
+		fatal("%v", err)
+	}
+	warnWebhook(result.Result)
+	if *jsonOut {
+		printJSON(result)
+		return
+	}
+	if *dryRun {
+		fmt.Printf("Would archive %d session(s) and leave %d.\n", result.Archived, result.Remaining)
+		return
+	}
+	fmt.Printf("Archived %d session(s) to %s; %d remain.\n", result.Archived, result.Archive, result.Remaining)
+	fmt.Println("The pre-prune state is at .lore/state.json.pre-prune.")
+}
+
+func parsePruneDate(value string) (time.Time, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return time.Time{}, fmt.Errorf("prune needs --before YYYY-MM-DD")
+	}
+	if parsed, err := time.ParseInLocation("2006-01-02", value, time.Local); err == nil {
+		return parsed, nil
+	}
+	if parsed, err := time.Parse(time.RFC3339, value); err == nil {
+		return parsed, nil
+	}
+	return time.Time{}, fmt.Errorf("invalid --before %q; use YYYY-MM-DD or an RFC3339 timestamp", value)
 }
 
 func cmdExport(args []string) {

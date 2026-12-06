@@ -103,6 +103,8 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore note "text"` | One-line shortcut for `lore remember`; in chat, `lore_remember` does the same. |
 | `lore handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION] [--card URL]` | Record where this session stopped; the next session sees it first. `--card` links the BoardHydra card it advances (read-only). |
 | `lore forget --note "text"` or `lore forget --session ID --source NAME` | Remove a note or tombstone a session. |
+| `lore retain [--journal-sessions N] [--journal-bytes N] [--clear]` | Cap the rendered journal without dropping searchable digests. |
+| `lore prune --before DATE --archive FILE [--dry-run]` | Archive old session digests, then remove exactly those from state. |
 | `lore export [--project DIR] [--output FILE]` | Write a redacted archive of notes, handoffs and session digests (`-` writes to stdout). |
 | `lore import [--project DIR] FILE [--json]` | Merge an archive additively (`FILE` or `-`); never deletes or weakens a target digest. |
 | `lore context [--recent] [--query Q] [--max-bytes N]` | Print the prioritized memory, with a context budget. |
@@ -166,7 +168,10 @@ when a provider store cannot be read.
 
 For a portable copy, `lore export` writes notes, handoffs and digests to a
 versioned archive and `lore import` merges it additively. The format, merge rules
-and redaction are documented in [`docs/archive.md`](docs/archive.md).
+and redaction are documented in [`docs/archive.md`](docs/archive.md). To keep the
+journal short, `lore retain` caps its rendering while state keeps every digest
+searchable; `lore prune` archives old digests before removing them. See
+[`docs/retention.md`](docs/retention.md).
 
 [`RELEASE_NOTES.md`](RELEASE_NOTES.md) describes the 1.0.1 release and its known
 limits.

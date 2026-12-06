@@ -203,10 +203,16 @@ func Bank(root string, st *state.State, snap project.Snapshot, now time.Time) (D
 	}); err != nil {
 		return Docs{}, err
 	}
+	digests, shown, truncated := journalDigests(st.Sessions, st.Retention)
+	footer := fmt.Sprintf("%d sessions", st.SessionCount())
+	if truncated {
+		footer = fmt.Sprintf("%d sessions · showing the newest %d; older digests stay in state and remain searchable", st.SessionCount(), shown)
+	}
 	if docs.Journal, err = execute("journal", journalData{
 		Name:    bank.Name(root),
-		Digests: journalDigests(st.Sessions),
+		Digests: digests,
 		Count:   st.SessionCount(),
+		Footer:  footer,
 	}); err != nil {
 		return Docs{}, err
 	}
@@ -270,6 +276,7 @@ type journalData struct {
 	Name    string
 	Digests string
 	Count   int
+	Footer  string
 }
 
 // notesBlock renders the newest notes newest-first and reports how many older
@@ -489,12 +496,35 @@ func indexSessions(st *state.State) string {
 	return strings.Join(lines, "\n")
 }
 
-func journalDigests(sessions []transcripts.Session) string {
-	var b strings.Builder
-	for _, session := range transcripts.MeaningfulSessions(sessions) {
-		writeDigest(&b, session)
+// journalDigests renders the journal view. Retention shortens the view only;
+// every stored digest remains in state, so lore_search still finds an older
+// session after its journal entry is no longer shown. The first digest is
+// always rendered when a byte cap is set, because Validate refuses a cap below
+// one digest's worth of room.
+func journalDigests(sessions []transcripts.Session, retention state.Retention) (string, int, bool) {
+	meaningful := transcripts.MeaningfulSessions(sessions)
+	total := len(meaningful)
+	truncated := false
+	if retention.JournalSessions > 0 && len(meaningful) > retention.JournalSessions {
+		meaningful = meaningful[:retention.JournalSessions]
+		truncated = true
 	}
-	return b.String()
+	var b strings.Builder
+	shown := 0
+	for _, session := range meaningful {
+		var one strings.Builder
+		writeDigest(&one, session)
+		if retention.JournalBytes > 0 && b.Len() > 0 && b.Len()+one.Len() > retention.JournalBytes {
+			truncated = true
+			break
+		}
+		b.WriteString(one.String())
+		shown++
+	}
+	if shown < total {
+		truncated = true
+	}
+	return b.String(), shown, truncated
 }
 
 // writeDigest renders one session's full digest for the journal.

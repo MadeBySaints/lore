@@ -90,6 +90,25 @@ func New(project string, st *state.State, now time.Time) Archive {
 	return out
 }
 
+// NewSessions builds an archive containing only the supplied session digests.
+// It is used by a deliberate prune, which exports the records it is about to
+// remove from state first.
+func NewSessions(project string, sessions []transcripts.Session, now time.Time) Archive {
+	out := Archive{
+		Format:     Format,
+		Version:    Version,
+		ExportedAt: now,
+		Project:    cleanProject(project),
+	}
+	for _, session := range sessions {
+		if session.Empty() {
+			continue
+		}
+		out.Sessions = append(out.Sessions, transcripts.CleanSession(session))
+	}
+	return out
+}
+
 // Encode serializes an archive with a trailing newline.
 func Encode(a Archive) ([]byte, error) {
 	a.Format = Format
