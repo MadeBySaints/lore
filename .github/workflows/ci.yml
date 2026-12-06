@@ -32,3 +32,33 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./...
+
+  package:
+    name: Unix release archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check installer syntax
+        run: sh -n bin/install.sh bin/build-releases.sh
+      - name: Build macOS and Linux archives
+        run: sh bin/build-releases.sh
+      - name: Install a Linux archive into a temporary prefix
+        run: |
+          tmp=$(mktemp -d)
+          tar -xzf build/releases/*/lore_*_linux_amd64.tar.gz -C "$tmp"
+          "$tmp"/lore_*/install.sh --prefix "$tmp/prefix" --no-launcher
+          "$tmp/prefix/bin/lore" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lore-unix-archives
+          path: |
+            build/releases/*/*.tar.gz
+            build/releases/*/SHA256SUMS
+          if-no-files-found: error
