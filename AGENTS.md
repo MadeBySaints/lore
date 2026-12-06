@@ -146,5 +146,6 @@ change is not live on this machine until it is installed. After any change to
 
 It builds both binaries and the per-user installer, stops the running app,
 installs in place, and fails unless the installed build reports the source
-version and reads this project's state at the source schema. `-NoRestart` leaves
-a stopped dashboard stopped. A handoff is not finished until this passes.
+version and reads this project's state at the source schema. `-NoRestart`
+installs without reopening an app that was running. A handoff is not finished
+until this passes.

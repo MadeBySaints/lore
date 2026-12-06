@@ -52,9 +52,11 @@ try {
 
   Push-Location $root
   try {
-    & $go build -trimpath -ldflags '-s -w' -o (Join-Path $release 'lore.exe') ./cmd/lore
+    # -buildvcs=false keeps the build byte-identical for identical source, so
+    # the deploy script can tell a real change from a new commit hash.
+    & $go build -buildvcs=false -trimpath -ldflags '-s -w' -o (Join-Path $release 'lore.exe') ./cmd/lore
     if ($LASTEXITCODE -ne 0) { throw 'lore.exe build failed' }
-    & $go build -trimpath -ldflags '-H windowsgui -s -w' -o (Join-Path $release 'lore-desktop.exe') ./cmd/lore-desktop
+    & $go build -buildvcs=false -trimpath -ldflags '-H windowsgui -s -w' -o (Join-Path $release 'lore-desktop.exe') ./cmd/lore-desktop
     if ($LASTEXITCODE -ne 0) { throw 'lore-desktop.exe build failed' }
   } finally {
     Pop-Location
