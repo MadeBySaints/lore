@@ -19,6 +19,7 @@ import (
 	"lore/internal/bank"
 	"lore/internal/config"
 	"lore/internal/engine"
+	"lore/internal/portfolio"
 	"lore/internal/state"
 )
 
@@ -28,20 +29,26 @@ import (
 //go:embed web
 var webFS embed.FS
 
-// Server holds the attached project and its silent watcher.
+// Server holds the attached projects and one silent watcher per project.
 type Server struct {
 	mu       sync.Mutex
 	cfg      *config.Config
 	root     string
-	watching bool
 	last     engine.Result
 	lastErr  string
-	stop     chan struct{}
+	watchers map[string]chan struct{}
+	results  map[string]engine.Result
+	errors   map[string]string
 }
 
 // New creates a dashboard server.
 func New() *Server {
-	return &Server{cfg: config.Load()}
+	return &Server{
+		cfg:      config.Load(),
+		watchers: map[string]chan struct{}{},
+		results:  map[string]engine.Result{},
+		errors:   map[string]string{},
+	}
 }
 
 // Attach installs the agent integrations, syncs, and starts watching.
@@ -60,46 +67,82 @@ func (s *Server) Attach(path string) (engine.InstallResult, error) {
 	}
 
 	s.mu.Lock()
-	if s.stop != nil {
-		close(s.stop)
+	if s.watchers == nil {
+		s.watchers = map[string]chan struct{}{}
+		s.results = map[string]engine.Result{}
+		s.errors = map[string]string{}
 	}
-	stop := make(chan struct{})
+	if _, running := s.watchers[root]; !running {
+		stop := make(chan struct{})
+		s.watchers[root] = stop
+		go s.watch(root, stop)
+	}
 	s.root = root
-	s.watching = true
 	s.last = result.Result
 	s.lastErr = ""
-	s.stop = stop
+	s.results[root] = result.Result
+	delete(s.errors, root)
 	s.cfg.Remember(root, bank.Name(root))
 	_ = s.cfg.Save()
 	s.mu.Unlock()
-	go s.watch(root, stop)
 	return result, nil
 }
 
-// Detach stops watching without touching the project's memory files.
+// Resume starts a watcher for every remembered project that still has memory.
+// It is what makes a dashboard launch listen to the whole portfolio instead of
+// only the folder given on the command line.
+func (s *Server) Resume() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.watchers == nil {
+		s.watchers = map[string]chan struct{}{}
+		s.results = map[string]engine.Result{}
+		s.errors = map[string]string{}
+	}
+	for _, project := range s.cfg.Projects {
+		root, err := bank.Resolve(project.Path)
+		if err != nil || !portfolio.Initialized(root) {
+			continue
+		}
+		if _, running := s.watchers[root]; running {
+			continue
+		}
+		stop := make(chan struct{})
+		s.watchers[root] = stop
+		go s.watch(root, stop)
+	}
+}
+
+// Detach stops watching the active project without touching its files. The
+// other attached projects keep being watched.
 func (s *Server) Detach() {
 	s.mu.Lock()
-	if s.stop != nil {
-		close(s.stop)
-		s.stop = nil
+	if s.root != "" {
+		if stop, ok := s.watchers[s.root]; ok {
+			close(stop)
+			delete(s.watchers, s.root)
+		}
+		delete(s.results, s.root)
+		delete(s.errors, s.root)
 	}
 	s.root = ""
-	s.watching = false
 	s.lastErr = ""
 	s.mu.Unlock()
 }
 
-// Close stops the watcher.
+// Close stops every watcher.
 func (s *Server) Close() {
 	s.mu.Lock()
-	if s.stop != nil {
-		close(s.stop)
-		s.stop = nil
+	for root, stop := range s.watchers {
+		close(stop)
+		delete(s.watchers, root)
 	}
-	s.watching = false
 	s.mu.Unlock()
 }
 
+// watch keeps one project current. It only updates the shared snapshot while
+// its own stop channel is still registered, so a detach or close cannot be
+// overwritten by a sync that was already running.
 func (s *Server) watch(root string, stop chan struct{}) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
@@ -110,40 +153,70 @@ func (s *Server) watch(root string, stop chan struct{}) {
 		case <-ticker.C:
 			result, err := engine.Sync(root, time.Now())
 			s.mu.Lock()
+			if _, running := s.watchers[root]; !running {
+				s.mu.Unlock()
+				return
+			}
 			switch {
 			case err != nil:
-				s.lastErr = err.Error()
+				s.errors[root] = err.Error()
+				if s.root == root {
+					s.lastErr = err.Error()
+				}
 			case result.Skipped:
 				// Another process is writing; keep the last good snapshot rather
 				// than replacing it with a zero-value result.
 			default:
-				s.lastErr = ""
-				s.last = result
+				delete(s.errors, root)
+				s.results[root] = result
+				if s.root == root {
+					s.lastErr = ""
+					s.last = result
+				}
 			}
 			s.mu.Unlock()
 		}
 	}
 }
 
+// projectStatus is one attached project in the dashboard's portfolio view.
+type projectStatus struct {
+	portfolio.Entry
+	Watching  bool   `json:"watching"`
+	Active    bool   `json:"active"`
+	LastError string `json:"lastError,omitempty"`
+}
+
 type statusPayload struct {
-	Project   string           `json:"project"`
-	Attached  bool             `json:"attached"`
-	Watching  bool             `json:"watching"`
-	LastError string           `json:"lastError,omitempty"`
-	Status    engine.Status    `json:"status"`
-	Result    engine.Result    `json:"result"`
-	Projects  []config.Project `json:"projects"`
+	Project       string           `json:"project"`
+	Attached      bool             `json:"attached"`
+	Watching      bool             `json:"watching"`
+	WatchingCount int              `json:"watchingCount"`
+	LastError     string           `json:"lastError,omitempty"`
+	Status        engine.Status    `json:"status"`
+	Result        engine.Result    `json:"result"`
+	Projects      []config.Project `json:"projects"`
+	Portfolio     []projectStatus  `json:"portfolio"`
 }
 
 func (s *Server) snapshot() statusPayload {
 	s.mu.Lock()
+	watching := make(map[string]bool, len(s.watchers))
+	for root := range s.watchers {
+		watching[root] = true
+	}
+	errors := make(map[string]string, len(s.errors))
+	for root, message := range s.errors {
+		errors[root] = message
+	}
 	p := statusPayload{
-		Project:   s.root,
-		Attached:  s.root != "",
-		Watching:  s.watching,
-		LastError: s.lastErr,
-		Result:    s.last,
-		Projects:  append([]config.Project{}, s.cfg.Projects...),
+		Project:       s.root,
+		Attached:      s.root != "",
+		Watching:      len(watching) > 0,
+		WatchingCount: len(watching),
+		LastError:     s.lastErr,
+		Result:        s.last,
+		Projects:      append([]config.Project{}, s.cfg.Projects...),
 	}
 	root := s.root
 	s.mu.Unlock()
@@ -151,6 +224,22 @@ func (s *Server) snapshot() statusPayload {
 		if status, err := engine.Inspect(root); err == nil {
 			p.Status = status
 		}
+	}
+	p.Portfolio = make([]projectStatus, 0, len(p.Projects))
+	for _, project := range p.Projects {
+		entry := portfolio.EntryFor(project)
+		key := entry.Resolved
+		if key == "" {
+			if resolved, err := bank.Resolve(project.Path); err == nil {
+				key = resolved
+			}
+		}
+		p.Portfolio = append(p.Portfolio, projectStatus{
+			Entry:     entry,
+			Watching:  watching[key],
+			Active:    key == root,
+			LastError: errors[key],
+		})
 	}
 	return p
 }
@@ -283,6 +372,8 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.last = result
 	s.lastErr = ""
+	s.results[root] = result
+	delete(s.errors, root)
 	s.mu.Unlock()
 	writeJSON(w, map[string]any{"ok": true, "result": result, "status": s.snapshot()})
 }
@@ -313,6 +404,7 @@ func (s *Server) handleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	s.last = result
+	s.results[root] = result
 	s.mu.Unlock()
 	writeJSON(w, map[string]any{"ok": true, "added": added, "status": s.snapshot()})
 }
@@ -355,6 +447,8 @@ func (s *Server) handleHandoff(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.last = result
 	s.lastErr = ""
+	s.results[root] = result
+	delete(s.errors, root)
 	s.mu.Unlock()
 	writeJSON(w, map[string]any{"ok": true, "result": result, "status": s.snapshot()})
 }

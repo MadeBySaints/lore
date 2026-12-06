@@ -53,7 +53,7 @@ From the dashboard:
 ./build/lore desktop
 ```
 
-It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. The dashboard shows the three files, lets you add a note or handoff, and syncs on demand.
+It serves on `127.0.0.1` and opens the dashboard in a standalone application window (Edge app mode, falling back to the default browser), lets you pick a folder, and starts the silent watcher. Every attached project gets its own 30-second watcher, so switching the active project does not stop the others. The **Projects** view shows each project's freshness, note and session counts, latest handoff and preserved conflicts; the project view shows the three files, lets you add a note or handoff, and syncs on demand.
 
 Add `--tray` to keep Lore running from the notification area after the window is closed; the desktop shortcut the installer creates does this. The watcher keeps syncing either way. Right-click the icon for **Open Lore** and **Quit Lore**, and double-click it to show the dashboard. Running `lore desktop` again without `--project` while the dashboard is up focuses that window instead of starting a second server. If a dashboard was started without `--tray`, a shortcut that asks for the tray focuses it but cannot add an icon to that running process; close it and open the shortcut again to get the tray icon.
 
@@ -106,7 +106,7 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore prompt [--project DIR]` | Print the session-start note. |
 | `lore hook [--project DIR]` | Claude Code hook entry point (reads its JSON on stdin). |
 | `lore mcp [--project DIR]` | MCP stdio server for Freebuff and other agents. |
-| `lore desktop [--project DIR] [--port 7317] [--tray]` | Local dashboard with folder picker and the silent watcher; `--tray` keeps it in the notification area. |
+| `lore desktop [--project DIR] [--port 7317] [--tray]` | Local dashboard with folder picker, a portfolio of attached projects and one silent watcher per project; `--tray` keeps it in the notification area. |
 | `lore status` | Show what is installed, as text or `--json`. |
 
 The project defaults to the current directory or `$LORE_PROJECT`.

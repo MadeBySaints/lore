@@ -9,6 +9,7 @@ import (
 
 	"lore/internal/config"
 	"lore/internal/engine"
+	"lore/internal/portfolio"
 )
 
 func portfolioTestProject(t *testing.T, name, memory string) string {
@@ -97,7 +98,7 @@ func TestProjectEntryReportsFreshnessAndConflicts(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".lore", "conflicts", "AGENTS.md.1.md"), []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	entry := projectEntry(config.Project{Name: "Demo", Path: root})
+	entry := portfolio.EntryFor(config.Project{Name: "Demo", Path: root})
 	if entry.Error != "" {
 		t.Fatalf("entry error = %q", entry.Error)
 	}

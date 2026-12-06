@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"lore/internal/config"
+	"lore/internal/engine"
 	"lore/internal/fsutil"
 )
 
@@ -150,6 +152,117 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	}
 	if projects, _ := status["projects"].([]any); len(projects) != 1 {
 		t.Fatalf("detach dropped the project from the list: %v", status["projects"])
+	}
+}
+
+func TestResumeWatchesRememberedProjects(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+
+	first := t.TempDir()
+	second := t.TempDir()
+	for _, root := range []string{first, second} {
+		if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := engine.Install(root, filepath.Join(root, "lore")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Load()
+	cfg.Remember(first, "First")
+	cfg.Remember(second, "Second")
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	dashboard.Resume()
+	status := dashboard.snapshot()
+	if status.Attached {
+		t.Fatal("resume should not choose an active project")
+	}
+	if status.WatchingCount != 2 {
+		t.Fatalf("watching = %d, want 2", status.WatchingCount)
+	}
+	watched := 0
+	for _, entry := range status.Portfolio {
+		if entry.Watching {
+			watched++
+		}
+	}
+	if watched != 2 {
+		t.Fatalf("portfolio watching = %d, want 2: %+v", watched, status.Portfolio)
+	}
+}
+
+func TestDashboardWatchesEveryAttachedProject(t *testing.T) {
+	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+
+	first := t.TempDir()
+	second := t.TempDir()
+	for _, root := range []string{first, second} {
+		if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+
+	if _, err := dashboard.Attach(first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dashboard.Attach(second); err != nil {
+		t.Fatal(err)
+	}
+	status := getJSON(t, server.URL+"/api/status")
+	if status["watchingCount"] != float64(2) || status["watching"] != true {
+		t.Fatalf("watching after two attaches: %v", status)
+	}
+	portfolio, _ := status["portfolio"].([]any)
+	if len(portfolio) != 2 {
+		t.Fatalf("portfolio = %v", status["portfolio"])
+	}
+	active := 0
+	for _, item := range portfolio {
+		entry, _ := item.(map[string]any)
+		if entry["active"] == true {
+			active++
+		}
+		if entry["watching"] != true {
+			t.Fatalf("attached project is not watched: %v", entry)
+		}
+	}
+	if active != 1 {
+		t.Fatalf("active projects = %d, want 1", active)
+	}
+
+	postJSON(t, server.URL+"/api/detach", map[string]string{})
+	status = getJSON(t, server.URL+"/api/status")
+	if status["attached"] != false || status["watchingCount"] != float64(1) || status["watching"] != true {
+		t.Fatalf("detaching the active project stopped the others: %v", status)
+	}
+	portfolio, _ = status["portfolio"].([]any)
+	watched := 0
+	for _, item := range portfolio {
+		entry, _ := item.(map[string]any)
+		if entry["watching"] == true {
+			watched++
+		}
+	}
+	if watched != 1 {
+		t.Fatalf("watched after detach = %d, want 1: %v", watched, portfolio)
 	}
 }
 

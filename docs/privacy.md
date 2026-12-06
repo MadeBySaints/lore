@@ -23,10 +23,12 @@ never opens one, and match text never contains a transcript path.
 
 ## The default is one project
 
-`lore sync`, `lore context`, `lore search`, the watcher, the hooks and MCP all
-operate on one project root. `lore search --all` is the only cross-project read,
-and it exists only when the caller types the flag. `lore projects` lists attached
-paths without reading their memory.
+`lore sync`, `lore context`, `lore search`, the hooks and MCP all operate on one
+project root at a time. The dashboard runs one independent watcher per attached
+project; each watcher reads only its own project and writes only its own memory.
+`lore search --all` is the only cross-project read, and it exists only when the
+caller types the flag. `lore projects` lists attached paths without reading their
+memory.
 
 ## What may cross a project boundary
 
