@@ -1,0 +1,62 @@
+# Context quality at 4k, 12k and 24k
+
+`brief.Context` spends its byte budget in a deliberate order: the session prompt,
+the latest handoff, query matches, `wiki.md`, recent sessions, then `index.md`.
+This page records whether that order actually lets an agent resume, instead of
+only counting bytes.
+
+## Method
+
+Run the built CLI against this repository at each budget:
+
+```sh
+./build/lore context --max-bytes 4000  > /tmp/context-4000.txt
+./build/lore context --max-bytes 12000 > /tmp/context-12000.txt
+./build/lore context --max-bytes 24000 > /tmp/context-24000.txt
+```
+
+Split each output on its `--- section ---` headers and record the bytes kept per
+section. Then ask three resume questions and check whether the answer is present
+in the text. The questions are about the real project, not a synthetic fixture:
+
+1. **What shipped, and what must not be claimed?** The handoff should say 1.0.1
+   is released and that a clean-profile install must not be claimed.
+2. **How do concurrent writers avoid losing notes?** `wiki.md` and `AGENTS.md`
+   should both mention `.lore/sync.lock`.
+3. **Where does the dashboard live and how is it embedded?** The code map should
+   name `internal/server` and the embedded `web` files.
+
+## Measured on 6 Dec 2026 (Lore 1.0.1 tree)
+
+| Budget | Output bytes | Sections kept | Q1 release | Q2 sync lock | Q3 dashboard |
+| --- | --- | --- | --- | --- | --- |
+| 4,000 | 4,001 | handoff 449, wiki.md 2,530, recent 124 | yes | yes | no |
+| 12,000 | 11,880 | handoff 449, wiki.md 4,376, recent 1,823, index.md 4,315 | yes | yes | yes |
+| 24,000 | 12,392 | handoff 449, wiki.md 4,376, recent 1,823, index.md 4,827 | yes | yes | yes |
+
+The 24k run is smaller than its ceiling because this project's whole rendered
+context is about 12.4 KB. An empty tail is expected, not a truncation bug.
+
+## What the numbers mean
+
+- **4k is a handoff-and-decisions budget.** It answers "what just happened and
+  what should I avoid?" but it drops the code map completely. An agent asked to
+  change code at 4k knows the state but not where the code lives. Do not treat
+  4k as enough for an unfamiliar codebase.
+- **12k is the smallest budget that fully answered all three questions.** It
+  keeps the complete wiki and a useful slice of the code map. The default
+  (24k) is larger for headroom, not because this project needs it.
+- **The priority order is doing its job.** The handoff and the wiki's decisions
+  survive at every budget, before recent sessions or the code map. A new agent
+  gets the "where we stopped" answer even on the smallest setting.
+- **No reordering is warranted.** Moving the code map ahead of the decisions
+  would trade a resumable briefing for a file list, which is the wrong trade for
+  the first turn of a session.
+
+## Limits
+
+This is one real repository, not a benchmark suite. It measures presence, not
+whether an agent acts on the text correctly. A later provider or a much larger
+wiki could shift the 4k boundary; repeat the method when the memory bank or the
+default budget changes. The byte counts are a snapshot of this tree and will
+move as `wiki.md` and `index.md` change.
