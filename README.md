@@ -123,6 +123,7 @@ Every digest and every note passes a credential scrub before it is written: API 
 | `lore context [--recent] [--query Q] [--max-bytes N]` | Print the prioritized memory, with a context budget. |
 | `lore search "terms" [--limit N]` | Rank session, note and memory-file matches; supports `source:`, `file:` and `after:`. |
 | `lore search --all "terms"` | Search every attached project locally, with each match labelled by project. |
+| `lore search "terms" --archive FILE` | Search a pruned memory archive read-only, without importing it. |
 | `lore projects [--json] [--prune]` | List attached projects with their memory freshness and preserved conflicts; `--prune` forgets folders that no longer exist. |
 | `lore recap [--days 7] [--json]` | Extract a dated recap of stored sessions, commits, decisions and handoffs; never invents a summary. |
 | `lore doctor [--fix]` | Check memory markers, state, integrations, stores and secrets; `--fix` repairs Lore's integrations. |

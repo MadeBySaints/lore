@@ -225,6 +225,48 @@ func TestDoctorReportsMissingInstructionTargets(t *testing.T) {
 	}
 }
 
+func TestDoctorWarnsAboutALegacyCursorTarget(t *testing.T) {
+	root := demoProject(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(root, exe); err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(root, ".cursor", "rules", "lore.mdc")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	block := bank.MarkManaged(bank.StartMarker + "\nCUSTOM LEGACY RULE\n" + bank.EndMarker)
+	if err := os.WriteFile(legacy, []byte("---\ndescription: Lore project memory\nalwaysApply: true\n---\n\n"+block+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Doctor(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warned := false
+	for _, check := range report.Checks {
+		if check.Name == "legacy Cursor target" && check.Status == "warn" {
+			warned = true
+		}
+	}
+	if !warned {
+		t.Fatalf("a legacy Cursor target was not reported: %+v", report.Checks)
+	}
+	if _, err := Doctor(root, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("doctor --fix left the legacy target: %v", err)
+	}
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", ".cursor_rules_lore.mdc.*.md"))
+	if len(conflicts) != 1 || !strings.Contains(read(t, conflicts[0]), "CUSTOM LEGACY RULE") {
+		t.Fatalf("the unhashed legacy block was not preserved: %v", conflicts)
+	}
+}
+
 func TestDoctorDetectsAnEmptyInstructionBlock(t *testing.T) {
 	root := demoProject(t)
 	exe, err := os.Executable()

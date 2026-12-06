@@ -178,6 +178,38 @@ func TestLegacyCursorTargetIsRemovedWithoutLosingUserText(t *testing.T) {
 	}
 }
 
+func TestLegacyCursorBlockWithoutHashIsPreservedBeforeRemoval(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".cursor", "rules", "lore.mdc")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	block := bank.MarkManaged(bank.StartMarker + "\nCUSTOM USER RULE THAT MUST SURVIVE\n" + bank.EndMarker)
+	if err := os.WriteFile(path, []byte(legacyCursorHead+"\n"+block+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !HasLegacyInstructionTarget(root) {
+		t.Fatal("the legacy target was not detected")
+	}
+	removed, err := RemoveLegacyInstructionTargets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0] != legacyCursorRel {
+		t.Fatalf("removed = %v", removed)
+	}
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", ".cursor_rules_lore.mdc.*.md"))
+	if len(conflicts) != 1 {
+		t.Fatalf("conflicts = %v", conflicts)
+	}
+	if !strings.Contains(read(t, conflicts[0]), "CUSTOM USER RULE THAT MUST SURVIVE") {
+		t.Fatal("the unhashed block was removed without a conflict copy")
+	}
+	if HasLegacyInstructionTarget(root) {
+		t.Fatal("the legacy target survived cleanup")
+	}
+}
+
 func read(t *testing.T, path string) string {
 	t.Helper()
 	raw, err := os.ReadFile(path)

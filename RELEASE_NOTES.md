@@ -6,6 +6,14 @@ existing install upgrades in place. Lore is a local, single-binary project memor
 for coding agents: it keeps `AGENTS.md`, `wiki.md` and `index.md` current and
 gives each new session the handoff, decisions and code map it needs.
 
+> **Later changes.** This page describes 1.0.1. Builds after 5 December 2026
+> removed Cursor integration (including the rule file), write state schema 3 with
+> journal retention and `lore prune`, render an optional read-only BoardHydra
+> card link in handoffs, search pruned archives with
+> `lore search --archive FILE`, add the `/mobile` view, and ship macOS/Linux
+> archives with `bin/install.sh`. Treat the Cursor and schema lines below as
+> 1.0.1 history, not the current behavior.
+
 ## Highlights
 
 - **A briefing instead of a log.** `wiki.md` starts with the newest handoff, then
