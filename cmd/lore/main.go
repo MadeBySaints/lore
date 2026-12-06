@@ -16,6 +16,7 @@ import (
 
 	"lore/internal/bank"
 	"lore/internal/brief"
+	"lore/internal/config"
 	"lore/internal/engine"
 	"lore/internal/fsutil"
 	"lore/internal/mcp"
@@ -63,6 +64,8 @@ func main() {
 		cmdContext(args[1:])
 	case "search":
 		cmdSearch(args[1:])
+	case "projects":
+		cmdProjects(args[1:])
 	case "doctor":
 		cmdDoctor(args[1:])
 	case "mcp":
@@ -99,7 +102,8 @@ Usage:
   lore export [--project DIR] [--output FILE|-]  write a portable memory archive
   lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
   lore context [--recent] [--query Q]   print the prioritized memory
-  lore search "terms" [--limit N]       rank session, note and file matches
+  lore search "terms" [--limit N] [--all]  rank matches; --all searches attached projects
+  lore projects [--json] [--prune]     list attached projects; --prune forgets missing folders
   lore doctor [--fix]                   check (and repair) the integrations
   lore prompt [--project DIR]          print the session-start note
   lore hook [--project DIR]            Claude Code hook entry point
@@ -149,6 +153,11 @@ func cmdInit(args []string) {
 	result, err := engine.Install(root, exe)
 	if err != nil {
 		fatal("%v", err)
+	}
+	cfg := config.Load()
+	cfg.Remember(root, bank.Name(root))
+	if err := cfg.Save(); err != nil {
+		fmt.Fprintln(os.Stderr, "lore: could not remember this project:", err)
 	}
 	if *jsonOut {
 		printJSON(result)
@@ -469,6 +478,7 @@ func cmdSearch(args []string) {
 	project := ""
 	limit := 8
 	jsonOut := false
+	all := false
 	var words []string
 	for i := 0; i < len(args); i++ {
 		switch {
@@ -492,6 +502,8 @@ func cmdSearch(args []string) {
 			limit = value
 		case args[i] == "--json":
 			jsonOut = true
+		case args[i] == "--all":
+			all = true
 		default:
 			words = append(words, args[i])
 		}
@@ -499,6 +511,15 @@ func cmdSearch(args []string) {
 	query := strings.TrimSpace(strings.Join(words, " "))
 	if query == "" {
 		fatal("give a search query")
+	}
+	if all {
+		hits := portfolioSearch(attachedProjects(), query, limit)
+		if jsonOut {
+			printJSON(map[string]any{"query": query, "projects": hits})
+			return
+		}
+		printPortfolioSearch(hits)
+		return
 	}
 	root := projectRoot(project)
 	text := brief.Search(root, query, limit)
