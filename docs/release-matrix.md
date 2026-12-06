@@ -31,29 +31,42 @@ clean-profile install is not part of the release gate.
 | Platform | Support | Notes |
 | --- | --- | --- |
 | Windows 10/11 x64 | Supported | `go build ./cmd/lore` and `go build ./cmd/lore-desktop` |
-| macOS (Apple Silicon and Intel) | Supported from source | No notarized `.app`, no menu-bar icon |
-| Linux x86-64 | Supported from source | No distribution package, no tray icon |
+| macOS 11+ (Apple Silicon and Intel) | Supported | `lore_<version>_darwin_<arch>.tar.gz`; per-user `install.sh`, unsigned |
+| Linux x86-64 and arm64 | Supported | `lore_<version>_linux_<arch>.tar.gz`; per-user `install.sh`, no package manager |
+| Windows 10/11 x64 from source | Supported | `go build ./cmd/lore` and `go build ./cmd/lore-desktop` |
+
+`bin/build-releases.sh` cross-compiles both binaries for `linux/amd64`,
+`linux/arm64`, `darwin/amd64` and `darwin/arm64`, then writes a tarball with
+`install.sh`, `README.md` and `LICENSE` plus a `SHA256SUMS` file. Each archive is
+built with `CGO_ENABLED=0`, so it has no runtime dependency.
+
+`install.sh` installs `lore` and `lore-desktop` into `~/.local/bin` (or
+`--prefix DIR`). On Linux it adds a per-user `.desktop` entry; on macOS it adds
+an unsigned `~/Applications/Lore.app` launcher. Nothing is installed as a
+service, and no administrator rights are required. The macOS bundle is not
+notarized, so Gatekeeper may require an explicit Open the first time; the Linux
+archives are not distribution packages.
 
 `go.mod` requires Go 1.23 or newer. On macOS and Linux, `lore desktop` serves the
 dashboard on loopback and opens the default browser. `--tray` has no icon there;
-the process waits for `SIGINT`/`SIGTERM` instead, so a terminal is expected.
-
-No macOS or Linux installer is produced for 1.0.x. Packaging them is tracked as
-the cross-platform installers card; until that card lands, "supported from
-source" means `go build` and the normal test suite, not a signed package.
+the detached process keeps serving until it is stopped with `SIGINT`/`SIGTERM`,
+so stopping it is a terminal action. A Linux or macOS package manager, a signed
+macOS bundle and auto-updates remain out of scope.
 
 ## Continuous integration
 
 CI runs `gofmt -l cmd internal` (Linux), `go vet ./...`, `go test ./...` and
-`go build ./...` on Ubuntu, macOS and Windows. A release record names the CI run
-that covered its exact commit; a green run on a different commit is not evidence
-for the release.
+`go build ./...` on Ubuntu, macOS and Windows. A second job builds the four Unix
+archives, installs the Linux amd64 archive into a temporary prefix, runs
+`lore --version`, and uploads the archives and checksums. A release record names
+the CI run that covered its exact commit; a green run on a different commit is
+not evidence for the release.
 
 ## What is explicitly out of scope for 1.0.x
 
 - A Windows service or a per-machine install.
 - Automatic updates.
-- A signed macOS application bundle or Mac App Store distribution.
+- A signed or notarized macOS bundle, or Mac App Store distribution.
 - Linux packages (`.deb`, `.rpm`, Flatpak, Snap).
 - 32-bit builds and Windows Server Core.
 - Running as a different user than the one who installed Lore.

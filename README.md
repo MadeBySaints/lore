@@ -45,7 +45,20 @@ go build -o build\lore.exe .\cmd\lore
 
 `bin/package-go-windows.ps1` needs Go 1.23 or newer and Inno Setup 6; if `rsrc` is on `PATH` it embeds the Lore icon, otherwise it builds without it. The setup script (`pkgbuild/windows-go.iss`) is per-user, installs to `%LOCALAPPDATA%\Programs\LoreGo`, adds Start menu and desktop shortcuts and an Add/Remove Programs entry, and never touches a 0.8 `Programs\Lore` install. Uninstall from Add/Remove Programs.
 
-The supported Windows versions, the clean-profile decision and the source-only macOS/Linux builds are recorded in [`docs/release-matrix.md`](docs/release-matrix.md).
+The supported versions and the clean-profile decision are recorded in [`docs/release-matrix.md`](docs/release-matrix.md).
+
+### macOS and Linux install
+
+```sh
+tar -xzf lore_<version>_<os>_<arch>.tar.gz
+./lore_<version>_<os>_<arch>/install.sh --prefix "$HOME/.local"
+```
+
+`install.sh` installs `lore` and `lore-desktop` for one user, adds a Linux
+desktop entry or an unsigned `~/Applications/Lore.app` on macOS, and needs no
+administrator rights or service. Build the archives with
+`bin/build-releases.sh`; they are not signed, and macOS Gatekeeper may ask you
+to allow the app the first time.
 
 ## Connect a project
 
