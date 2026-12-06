@@ -205,7 +205,7 @@ try {
   Step 'lore init and the four instruction targets'
   $init = Invoke-Lore @('init', '--project', $project)
   Write-Host ($init -split "`n" | Select-Object -First 6 | Out-String).Trim()
-  foreach ($target in @('CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md', '.cursor/rules/lore.mdc')) {
+  foreach ($target in @('CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md')) {
     if (!(Test-Path -LiteralPath (Join-Path $project $target) -PathType Leaf)) {
       throw "Missing instruction target: $target"
     }

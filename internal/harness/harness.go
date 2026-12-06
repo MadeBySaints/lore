@@ -186,8 +186,7 @@ func EnsureGitignore(root string) (bool, error) {
 	return true, fsutil.WriteString(path, next)
 }
 
-// InstructionTarget is a project file another agent reads at startup. Cursor
-// needs its MDC frontmatter; the others are plain Markdown.
+// InstructionTarget is a project file another agent reads at startup.
 var instructionTargets = []struct {
 	Rel  string
 	Head string
@@ -195,7 +194,65 @@ var instructionTargets = []struct {
 	{Rel: "CLAUDE.md"},
 	{Rel: "GEMINI.md"},
 	{Rel: ".github/copilot-instructions.md"},
-	{Rel: ".cursor/rules/lore.mdc", Head: "---\ndescription: Lore project memory\nalwaysApply: true\n---\n"},
+}
+
+// Legacy Cursor target. Cursor support was removed in December 2026; install and
+// doctor --fix delete the managed block Lore wrote there so an existing project
+// stops carrying an instruction file for an agent Lore does not support. User
+// text outside the block, including their own Cursor rules, is never touched.
+const legacyCursorRel = ".cursor/rules/lore.mdc"
+
+const legacyCursorHead = "---\ndescription: Lore project memory\nalwaysApply: true\n---\n"
+
+// RemoveLegacyInstructionTargets deletes Lore's old Cursor block. A block that
+// was edited is copied to .lore/conflicts first, like any other managed block.
+// It returns the targets it removed from the project.
+func RemoveLegacyInstructionTargets(root string) ([]string, error) {
+	path := filepath.Join(root, filepath.FromSlash(legacyCursorRel))
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	text := string(raw)
+	block, ok := bank.ExtractBlock(text)
+	if !ok || !bank.GeneratedBlock(block) {
+		return nil, nil
+	}
+	hashes := instructionBlockHashes(root)
+	expected := hashes[legacyCursorRel]
+	if expected != "" && bank.Hash(block) != expected {
+		if err := preserveBlock(root, legacyCursorRel, block); err != nil {
+			return nil, err
+		}
+	}
+	if _, changed, err := bank.RemoveBlock(path, expected); err != nil {
+		return nil, err
+	} else if !changed {
+		return nil, nil
+	}
+	// Lore created this file with its MDC frontmatter. If the block was the
+	// only content, remove the file and then any folder that became empty.
+	if remaining, err := os.ReadFile(path); err == nil && strings.TrimSpace(string(remaining)) == strings.TrimSpace(legacyCursorHead) {
+		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
+	}
+	for _, dir := range []string{
+		filepath.Join(root, ".cursor", "rules"),
+		filepath.Join(root, ".cursor"),
+	} {
+		_ = os.Remove(dir) // only succeeds while empty
+	}
+	if expected != "" || len(hashes) > 0 {
+		delete(hashes, legacyCursorRel)
+		if err := writeInstructionBlockHashes(root, hashes); err != nil {
+			return nil, err
+		}
+	}
+	return []string{legacyCursorRel}, nil
 }
 
 // InstallInstructionTargets writes the portable memory prompt into the files

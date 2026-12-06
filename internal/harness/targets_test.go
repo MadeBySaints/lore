@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"lore/internal/bank"
 )
 
 func TestHookExecutableMustExist(t *testing.T) {
@@ -107,10 +109,10 @@ func TestInstructionTargetsAreManagedAndPreserveUserText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(changed) != 4 {
-		t.Fatalf("changed = %v, want four targets", changed)
+	if len(changed) != 3 {
+		t.Fatalf("changed = %v, want three targets", changed)
 	}
-	for _, rel := range []string{"CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/lore.mdc"} {
+	for _, rel := range []string{"CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"} {
 		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
 			t.Fatalf("%s: %v", rel, err)
@@ -133,6 +135,46 @@ func TestInstructionTargetsAreManagedAndPreserveUserText(t *testing.T) {
 	}
 	if len(again) != 0 {
 		t.Fatalf("a second install changed %v", again)
+	}
+}
+
+func TestLegacyCursorTargetIsRemovedWithoutLosingUserText(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".cursor", "rules", "lore.mdc")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	block := bank.MarkManaged(bank.StartMarker + "\nLore keeps this project's memory in wiki.md.\n" + bank.EndMarker)
+	if err := os.WriteFile(path, []byte(legacyCursorHead+"\n"+block+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := RemoveLegacyInstructionTargets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0] != legacyCursorRel {
+		t.Fatalf("removed = %v", removed)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("the generated Cursor file still exists: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".cursor")); !os.IsNotExist(err) {
+		t.Fatalf("the empty .cursor folder still exists: %v", err)
+	}
+
+	// A Cursor rule Lore did not create must stay exactly as it is.
+	mine := filepath.Join(root, ".cursor", "rules", "mine.mdc")
+	if err := os.MkdirAll(filepath.Dir(mine), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mine, []byte("# My Cursor rules\n\nKeep me.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RemoveLegacyInstructionTargets(root); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, mine); got != "# My Cursor rules\n\nKeep me.\n" {
+		t.Fatalf("user Cursor rules changed: %q", got)
 	}
 }
 

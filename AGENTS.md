@@ -60,15 +60,15 @@ watcher and the dashboard are subcommands of the same executable.
   status, the project shim, managed-block conflict preservation, and linking a
   session to the commit that landed its files.
 - `internal/transcripts`: one file per provider behind the `source` seam in
-  `collect.go` — Claude Code, Codex, Freebuff CLI, Freebuff Desktop, Aider and
+  `  collect.go` — Claude Code, Codex, Freebuff CLI, Freebuff Desktop, Aider and
   Gemini CLI. Shared decoding, redaction, ownership and digest rules sit beside
-  them. Cursor's global store has no working directory and is not read.
+  them.
 - `internal/state`: the versioned `.lore/state.json`, migrations, handoffs,
   forget tombstones, managed-block hashes and the backup kept before rewriting
   an older file.
 - `internal/harness`: the Claude Code hook merge, both MCP registrations
   (`.mcp.json` for Claude Code, `.agents/mcp.json` for Freebuff), and the
-  managed instruction targets (`CLAUDE.md`, `GEMINI.md`, Copilot, Cursor).
+  managed instruction targets (`CLAUDE.md`, `GEMINI.md`, Copilot).
 - `internal/mcp`: stdio tools (`lore_context`, `lore_handoff`, `lore_remember`,
   `lore_search`, `lore_forget`, `lore_sync`).
 - `internal/version`: the one Go release string.
