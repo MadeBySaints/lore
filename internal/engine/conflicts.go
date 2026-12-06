@@ -125,6 +125,12 @@ func DismissAllConflicts(root string) (int, error) {
 
 var conflictTimestamp = regexp.MustCompile(`^(.*)\.\d{8}-\d{6}(?:\.\d+)?\.md$`)
 
+// shellSafeConflictName matches the names Lore writes into .lore/conflicts. The
+// prompt may be run by an agent, so a hand-placed file name with shell syntax
+// must not be interpolated into the dismiss command. A leading dash is refused
+// too, so the name cannot be read as a flag.
+var shellSafeConflictName = regexp.MustCompile(`^[A-Za-z0-9.][A-Za-z0-9._-]*$`)
+
 // conflictTarget recovers the managed file a copy came from. The state's
 // conflict sentence is authoritative; older instruction-target copies have no
 // sentence, so a timestamped bank file name is the only safe hint.
@@ -181,11 +187,16 @@ func buildConflictPrompt(root string, conflict Conflict, target string) string {
 	prompt.WriteString("2. Identify what the hand edit was trying to change or record.\n")
 	prompt.WriteString("3. Keep anything useful outside the lore markers, or record it with\n")
 	prompt.WriteString("   `lore remember \"...\"` / in the notes, or change the code the block describes.\n")
-	prompt.WriteString("4. Run `lore sync` from the project root (use `.lore/bin/lore sync` if\n")
-	prompt.WriteString("   `lore` is not on PATH) and confirm no new conflict appears.\n")
-	fmt.Fprintf(&prompt, "5. Remove the reviewed copy with `lore conflicts --dismiss %q` (or the\n", conflict.Name)
-	prompt.WriteString("   same command through `.lore/bin/lore`), then report what you moved and why.\n")
-	prompt.WriteString("   Do not use `--dismiss-all`.\n\n")
+	prompt.WriteString("4. Run `lore sync` from the project root and confirm no new conflict appears\n")
+	prompt.WriteString("   (if `lore` is not on PATH, use `.lore/bin/lore`, or `.lore/bin/lore.cmd`\n")
+	prompt.WriteString("   on Windows).\n")
+	prompt.WriteString("5. Remove the reviewed copy, then report what you moved and why:\n")
+	if shellSafeConflictName.MatchString(conflict.Name) {
+		fmt.Fprintf(&prompt, "   `lore conflicts --dismiss %s`\n", conflict.Name)
+	} else {
+		prompt.WriteString("   `lore conflicts --dismiss` with the copy's file name, quoted for your shell\n")
+	}
+	prompt.WriteString("   (same launcher as step 4). Do not use `--dismiss-all`.\n\n")
 	prompt.WriteString("Preserved block:\n")
 	fence := markdownFence(conflict.Text)
 	fmt.Fprintf(&prompt, "%smarkdown\n%s\n%s\n", fence, strings.TrimRight(conflict.Text, "\n"), fence)

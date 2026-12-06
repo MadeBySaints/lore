@@ -50,9 +50,71 @@ func TestPromptForConflictNamesTheCopyAndLiveFile(t *testing.T) {
 			t.Fatalf("prompt is missing %q:\n%s", want, resolution.Prompt)
 		}
 	}
+	if !strings.Contains(resolution.Prompt, "`lore conflicts --dismiss "+name+"`") {
+		t.Fatalf("prompt does not name the dismiss command:\n%s", resolution.Prompt)
+	}
+	if !strings.Contains(resolution.Prompt, ".lore/bin/lore.cmd") {
+		t.Fatalf("prompt does not name the Windows launcher:\n%s", resolution.Prompt)
+	}
+
+	// Older states kept the same sentence in Issues instead of Conflicts.
+	legacy := &state.State{
+		Version:     state.Version,
+		Diagnostics: transcripts.Diagnostics{Issues: []string{message}},
+	}
+	if err := legacy.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if fromIssues, err := PromptForConflict(root, name); err != nil || fromIssues.Target != "wiki.md" {
+		t.Fatalf("legacy issue target = %q, %v", fromIssues.Target, err)
+	}
 
 	if _, err := PromptForConflict(root, "../wiki.md"); err == nil {
 		t.Fatal("PromptForConflict accepted a path outside .lore/conflicts")
+	}
+}
+
+func TestConflictTargetFallsBackForLegacyNames(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&state.State{Version: state.Version}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		// Lore writes a timestamp with optional sub-second precision.
+		"AGENTS.md.20261205-191338.875022500.md": "AGENTS.md",
+		// A flattened legacy target is not a path, so it must not be guessed.
+		".cursor_rules_lore.mdc.20261205-191338.881216200.md": "",
+	}
+	for name, want := range cases {
+		if got := conflictTarget(root, name); got != want {
+			t.Errorf("conflictTarget(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestPromptForConflictDoesNotPutAnUnsafeNameInACommand(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".lore", "conflicts")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	name := "wiki.md.$(touch pwned).md"
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("# preserved\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	resolution, err := PromptForConflict(root, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(resolution.Prompt, "lore conflicts --dismiss "+name) {
+		t.Fatalf("prompt put a shell-unsafe file name in a command:\n%s", resolution.Prompt)
+	}
+	if !strings.Contains(resolution.Prompt, "quoted for your shell") {
+		t.Fatalf("prompt does not tell the agent to quote the name:\n%s", resolution.Prompt)
 	}
 }
 
